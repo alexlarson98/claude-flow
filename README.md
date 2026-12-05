@@ -172,7 +172,7 @@ the browser. It runs until the session ends.
 | Tab | Shows | On |
 |---|---|---|
 | Guide | Where to start, what runs each session and how to update the plugin, then every skill, agent and hook, from the plugin and the repo, read from their files each time, plus `project.md` | Always |
-| Features | A queue of features, each marked with how much waits on you. A feature's page has its own tabs: **Overview** (next step, open findings, phases' steps), **Review**, **Tests** when it has manual tests, and **Decisions**. Review holds questions, answered by picking an option or writing your own, and wording, with Keep, Use suggestion, Use old wording or Rewrite, each taking a note | Always |
+| Features | A queue of features, each marked with how much waits on you. A feature's page has its own tabs: **Overview** (next step and phases' steps), **Review** (what waits on you, then the code review findings), **Tests** when it has manual tests, and **Decisions**. Review holds questions, answered by picking an option or writing your own, and wording, with Keep, Use suggestion, Use old wording or Rewrite, each taking a note | Always |
 | To do | Each feature's open steps, findings and what waits on you, then the unticked items of `docs/todo.md` under their headings | Always |
 | Changes | The branch, its uncommitted files grouped by top folder, and its commits since it left the default branch | Always |
 | Not started | The epics in `docs/backlog.md`'s **Order** table that have no feature folder yet | Always |

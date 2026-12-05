@@ -1083,7 +1083,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   function findingsSection(feature) {
     var findings = feature.reviews || [];
     if (!findings.length) return null;
-    return h("section", { class: "findings" }, h("h2", null, "Review findings to settle (" + findings.length + ")"),
+    return h("section", { class: "findings review-queue" }, h("h2", null, "Code review findings (" + findings.length + ")"),
+      h("p", { class: "block-lead" }, inline("What `flow:phase-reviewer` found in the code. Claude fixes each one, or puts it off to `docs/todo.md`, and ticks it in `reviews.md`.")),
       h("ul", { class: "todos" }, findings.map(function (finding) {
         return h("li", null, mark(false), h("div", null,
           finding.kind ? h("div", { class: "todo-title" }, inline(finding.kind)) : null,
@@ -1150,6 +1151,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
         h("h2", null, "Waiting on you (" + waiting.length + ")"),
         h("p", { class: "block-lead" }, "Answer here or in the terminal; Claude records each answer in the decisions below."),
         reviewCards(waiting)) : null,
+      findingsSection(feature),
       answered.length ? h("section", { class: "review-queue quiet-group" },
         h("h2", null, "Answered — Claude will record these (" + answered.length + ")"),
         h("p", { class: "block-lead" }, "Claude writes each into the decisions, or applies the wording, in the next session. Change an answer until then."),
@@ -1209,7 +1211,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var stepped = phasesWithSteps(phases);
     return [
       feature.nextStep ? h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))) : null,
-      findingsSection(feature),
       h("h2", null, "Phases"),
       phases.length
         ? h("ol", { class: "phases" }, phases.map(function (phase) { return phaseRow(phase, stepped.indexOf(phase) >= 0); }))
@@ -1224,9 +1225,9 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var open = feature.open || {};
     var sections = [
       { id: "overview", title: "Overview", count: 0, body: function () { return overviewSection(feature); } },
-      { id: "review", title: "Review", count: open.waiting || 0, body: function () {
+      { id: "review", title: "Review", count: (open.waiting || 0) + (feature.reviews || []).length, body: function () {
         var parts = reviewSection(feature).filter(Boolean);
-        return parts.length ? parts : h("div", { class: "card state" }, h("p", null, "Nothing waiting on you for this feature."));
+        return parts.length ? parts : h("div", { class: "card state" }, h("p", null, "Nothing to settle on this feature."));
       } }
     ];
     if ((feature.tests || []).length) {
@@ -1414,7 +1415,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var questions = feature.questions || [];
     var wording = (feature.open || {}).wording || 0;
     if (findings.length) {
-      groups.push({ title: "Review findings to settle", count: findings.length, items: findings.map(function (finding) {
+      groups.push({ title: "Code review findings", count: findings.length, items: findings.map(function (finding) {
         return { title: finding.kind || finding.text, detail: finding.kind ? finding.text : "" };
       }) });
     }

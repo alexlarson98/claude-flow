@@ -26,7 +26,7 @@ A project board can read these files, so their shape is a contract: add to them,
 | `features/<name>/README.md`, the checkboxes under `## Phases` | Phases, steps and percentages; the text after a phase's bold title, and after a step's name, as their notes |
 | `features/<name>/progress.md`, **Next step** | The preview in the list, and what to do next |
 | `features/<name>/progress.md`, the newest date under `## Log` | When the feature last moved |
-| `features/<name>/reviews.md`, the checkboxes | Review findings to settle: the bold kind, then the text |
+| `features/<name>/reviews.md`, the checkboxes | Code review findings, on the feature's Review tab: the bold kind, then the text |
 | `features/<name>/manual-tests.json` | The feature's manual tests |
 | `features/<name>/wording-review.json` | The feature's wording, and what is unanswered |
 | `features/<name>/questions.json` | The questions waiting on the owner, answered on the board or in chat |
