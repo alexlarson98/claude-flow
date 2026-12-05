@@ -28,8 +28,10 @@ with a 4xx or 5xx status.
 | `GET /api/usage` | `{ sessions, first, last, versions: [...], long: [...], longShare, files: [...], images: {...}, outsideRepo, unused: [...] }`, from the same functions as `summarise.py` |
 | `GET /api/tab/<id>` | A repo tab: `{ id, title, format, content }`. `format` is `markdown` or `html`; for `html`, `content` is the URL `/repo-tab/<file>`, which the page shows in a frame with `?token=` added |
 | `GET /repo-tab/<file>?token=<token>` | The file from `.claude/flow/board/`, nothing outside it |
-| `GET /api/actions` | `[{ id, label, tab, confirm }]` from `.claude/flow/board/actions.json`, never the command |
-| `POST /api/actions/<id>` | Runs that action's command from the repo root, 120 second limit. Answers `{ exitCode, output }`, the last 200 lines |
+| `GET /api/actions` | `{ actions: [{ id, label, tab, confirm, inputs, source }], server }`: `.claude/flow/board/actions.json`'s commands (`source: "command"`, `inputs: []`), never the command itself. It doesn't call the button server. `server` is null without one, else `{ start, hasStatus, error }`; `error` is the message when `server` in actions.json is invalid (not an object, or a URL off this machine), else null |
+| `GET /api/server-buttons` | `{ buttons: [...], reachable }`: the button server's buttons, shaped as `actions` with `source: "server"` and `tab: "tests"`, leaving out any whose id a command has. `reachable` is false when it doesn't answer within 3 seconds, or answers something other than a list. `500 bad-server-url` or `500 bad-server` for an invalid `server` |
+| `POST /api/actions/<id>` | Body `{ inputs? }`. A command runs from the repo root, 120 second limit, and answers `{ exitCode, output }`, the last 200 lines. Any other id goes to the button server, with `inputs` as the body: a 2xx answers `{ exitCode: 0, output }`, `output` the last 200 of its `changes`, one per line; anything else `{ exitCode: 1, output }`, its `message` (a server's 404 for an unknown id too). `400 bad-inputs` when `inputs` isn't an object, `502 server-unreachable` when the server doesn't answer, `404 unknown-action` for an unknown id with no server |
+| `GET /api/state` | `{ items: [{ label, value }], buttons: [id], reachable }` from the button server's status URL. With no server or no status URL, empty and `reachable: false` |
 
 `Feature` is:
 
@@ -38,7 +40,7 @@ with a 4xx or 5xx status.
   phases: [{ title, done, description, steps: [{ label, done, note }] }],
   open: { reviews, tests, wording, questions, waiting },
   reviews: [{ kind, text }],
-  tests: [{ id, title, steps, expect, group }],
+  tests: [{ id, title, steps, expect, buttons, group }],
   questions: [Question],
   decisions: [{ date, title, by, items: [text] }] }
 ```
@@ -63,8 +65,26 @@ with a 4xx or 5xx status.
   empty or null when the heading has none. `items` are the list items under each, or its paragraphs when it has
   no list, with wrapped lines joined and inline Markdown kept. Text before the first dated heading is skipped.
 
-`.claude/flow/board/actions.json`: `{ "actions": [{ "id", "label", "command", "tab"?, "confirm"? }] }`. `tab` is the
-tab the button shows on (default `guide`); `confirm` is a question asked before running.
+`.claude/flow/board/actions.json`: `{ "actions": [{ "id", "label", "command", "tab"?, "confirm"? }], "server"?: { "url", "status"?, "start"? } }`.
+`tab` is the tab the button shows on (default `guide`); `confirm` is a question asked before running. A test names
+any button, command or server, in its `buttons`, and the button shows beside it.
+
+### Button server
+
+A repo's own dev tools can serve the test buttons, so a button can ask for inputs and read the app's data. `url` and
+`status` must be `http://localhost`, `127.0.0.1` or `[::1]`: the board sends nothing off the machine and follows no
+redirect, and goes through no proxy. A URL with a login part (`localhost@elsewhere`) is refused. `start` is the
+command the owner runs to start the server, shown while it isn't answering. An answer over 1 MB is treated as a
+refusal.
+
+| Request | The server answers |
+|---|---|
+| `GET <url>` | `[{ id, label, confirm?, inputs: [{ id, label, type, options? }] }]`, within 3 seconds. `type` is `choice`, `number`, `text` or `datetime`; a `choice` has `options: [{ value, label }]` |
+| `POST <url>/<id>` | Body `{ <input id>: value }`, `null` for an input left empty. A `number` is a JSON number; a `datetime` is the text `YYYY-MM-DDTHH:mm`, the time as typed with no time zone, which the server reads in whatever zone it means. `2xx { changes: [text] }`, or `4xx { error, message }` when it refuses. Within 120 seconds |
+| `GET <status>` | `{ items: [{ label, value }], buttons: [id] }`: what the app's state is now (the clock, the data), and the buttons that change it, shown above the tests |
+
+The page remembers each input's last value by its id, so a league picked once is picked for every button with a
+`leagueId` input.
 
 Repo tabs: each `.md` or `.html` file in `.claude/flow/board/` is a tab, titled from its first `#` heading or
 `<title>`, ordered by file name. A leading number such as `10-deploy.md` orders them and is dropped from the id.

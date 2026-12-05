@@ -94,8 +94,23 @@ A test:
 | `why` | Optional |
 | `steps` | Exactly what to do, one action each. Text between backticks shows as code |
 | `expect` | Exactly what to see |
-| `buttons` | The buttons it needs, by name, where the repo has a board with buttons. `[]` if none |
+| `buttons` | The buttons it needs, by id, shown beside the test on the board. `[]` if none |
 | `completedOn` | The date the owner marked it complete. Set by the board, or by Claude only when the owner says it passed |
+
+### Buttons
+
+A button changes or forces what a test needs: moves the clock, adds data, finishes a game. It comes from
+`.claude/flow/board/actions.json`, as a command or from the repo's button server (`board/CONTRACT.md`). Every
+button:
+
+- **Only touches local things.** It refuses to run against a real database or service, and says why.
+- **Is safe to press twice.** A second press does nothing harmful: it adds another, or says it's already done.
+- **Asks first** when it throws data away, with `confirm`.
+- **Says what it did,** in a line or two: what changed, or why it refused.
+- **Finishes within two minutes.**
+- **Has a test** that it exists, so a test plan never names a button that's gone.
+
+An input the button asks for (a league, a score, a time) is an input on the button, not a step to type.
 
 ## wording-review.json
 

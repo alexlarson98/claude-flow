@@ -4,17 +4,20 @@ import http.client
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
 sys.path.insert(0, SCRIPTS)
 import board  # noqa: E402
+import button_server  # noqa: E402
 import feature_files  # noqa: E402
 import feature_status  # noqa: E402
 
@@ -287,7 +290,7 @@ class BoardTests(unittest.TestCase):
         leagues = features[0]
         self.assertEqual(leagues["reviews"], [{"kind": "Missing test", "text": "one"}])
         self.assertEqual(leagues["tests"], [{"id": "t1", "title": "Joins", "steps": ["Click `Join`"],
-                                             "expect": "Joined", "group": "Phase 1"}])
+                                             "expect": "Joined", "buttons": [], "group": "Phase 1"}])
 
     def test_a_feature_lists_its_unanswered_questions_oldest_first_and_its_decisions(self):
         _, features = self.request("GET", "/api/features")
@@ -494,10 +497,10 @@ class BoardTests(unittest.TestCase):
 
     def test_actions_are_listed_without_their_commands_and_run(self):
         _, actions = self.request("GET", "/api/actions")
-        self.assertEqual(actions, [
-            {"id": "hello", "label": "Say hi", "tab": "guide", "confirm": "Sure?"},
-            {"id": "tests", "label": "Run tests", "tab": "tests", "confirm": None},
-        ])
+        self.assertEqual(actions, {"server": None, "actions": [
+            {"id": "hello", "label": "Say hi", "tab": "guide", "confirm": "Sure?", "inputs": [], "source": "command"},
+            {"id": "tests", "label": "Run tests", "tab": "tests", "confirm": None, "inputs": [], "source": "command"},
+        ]})
 
         status, result = self.request("POST", "/api/actions/hello")
         self.assertEqual(status, 200)
@@ -528,6 +531,211 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(review[0]["entries"][1]["id"], "w2")
         self.assertEqual(usage["sessions"], 0)
         self.assertIsNone(usage["first"])
+
+
+class FakeButtonServer(BaseHTTPRequestHandler):
+    """A repo's button server: lists two buttons, reports the app's state, runs one and refuses the other."""
+    received = []
+
+    def log_message(self, format, *args):
+        pass
+
+    def reply(self, status, content):
+        body = json.dumps(content).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/buttons":
+            self.reply(200, [
+                {"id": "FinishGame", "label": "Finish the game", "confirm": None, "inputs": [
+                    {"id": "gameId", "label": "Game", "type": "choice", "options": [{"value": 7, "label": "Bears at Packers"}]},
+                    {"id": "homeScore", "label": "Home", "type": "number"},
+                    {"id": "odd", "label": "Odd", "type": "colour"}]},
+                {"id": "EmptyDatabase", "label": "Start empty", "confirm": "Sure?"},
+                {"label": "No id, so left out"}])
+        elif self.path == "/state":
+            self.reply(200, {"items": [{"label": "Clock", "value": "Tue 3:00 PM ET"}], "buttons": ["EmptyDatabase", 4]})
+        else:
+            self.reply(404, {"error": "not-found", "message": "Nothing here."})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeButtonServer.received.append((self.path, body))
+        if self.path == "/buttons/FinishGame":
+            self.reply(200, {"changes": ["Game 7 finished 21-14.", "2 bets settled."]})
+        elif self.path == "/buttons/away":
+            self.send_response(302)
+            self.send_header("Location", "/buttons/FinishGame")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self.reply(400, {"error": "test_action_refused", "message": "Pick a league first."})
+
+
+class ButtonServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeButtonServer)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        FakeButtonServer.received = []
+
+    def use_server(self, url, status=None, actions=()):
+        server = {"url": url, "start": "scripts\\dev-tools.cmd"}
+        if status:
+            server["status"] = status
+        write(self.root, ".claude/flow/board/actions.json", json.dumps({"actions": list(actions), "server": server}))
+
+    def test_the_commands_list_without_calling_the_server(self):
+        self.use_server("http://127.0.0.1:9/buttons", status="http://127.0.0.1:9/state",
+                        actions=[{"id": "EmptyDatabase", "label": "Mine", "command": "echo"}])
+
+        listed = board.action_list(self.root)
+
+        self.assertEqual(listed["server"], {"start": "scripts\\dev-tools.cmd", "hasStatus": True, "error": None})
+        self.assertEqual([(a["id"], a["source"]) for a in listed["actions"]], [("EmptyDatabase", "command")])
+
+    def test_the_server_buttons_come_with_their_inputs_and_skip_a_command_id(self):
+        self.use_server(self.base + "/buttons", actions=[{"id": "EmptyDatabase", "label": "Mine", "command": "echo"}])
+
+        listed = board.server_button_list(self.root)
+
+        self.assertTrue(listed["reachable"])
+        self.assertEqual([b["id"] for b in listed["buttons"]], ["FinishGame"])
+        self.assertEqual(listed["buttons"][0]["inputs"], [
+            {"id": "gameId", "label": "Game", "type": "choice", "options": [{"value": 7, "label": "Bears at Packers"}]},
+            {"id": "homeScore", "label": "Home", "type": "number", "options": []},
+            {"id": "odd", "label": "Odd", "type": "text", "options": []}])
+
+    def test_a_server_button_runs_with_its_inputs_and_shows_the_changes(self):
+        self.use_server(self.base + "/buttons")
+
+        result = board.run_action(self.root, "FinishGame", {"inputs": {"gameId": 7, "homeScore": 21}})
+
+        self.assertEqual(result, {"exitCode": 0, "output": "Game 7 finished 21-14.\n2 bets settled."})
+        self.assertEqual(FakeButtonServer.received, [("/buttons/FinishGame", {"gameId": 7, "homeScore": 21})])
+
+    def test_a_refusal_shows_its_message(self):
+        self.use_server(self.base + "/buttons")
+
+        self.assertEqual(board.run_action(self.root, "AddTestPlayer", {}), {"exitCode": 1, "output": "Pick a league first."})
+
+    def test_a_redirect_is_not_followed(self):
+        self.use_server(self.base + "/buttons")
+
+        result = board.run_action(self.root, "away", {})
+
+        self.assertEqual(result["exitCode"], 1)
+        self.assertEqual([path for path, _ in FakeButtonServer.received], ["/buttons/away"])
+
+    def test_inputs_that_are_not_an_object_are_refused(self):
+        self.use_server(self.base + "/buttons")
+
+        with self.assertRaises(board.ApiError) as raised:
+            board.run_action(self.root, "FinishGame", {"inputs": [1]})
+
+        self.assertEqual(raised.exception.error, "bad-inputs")
+        self.assertEqual(FakeButtonServer.received, [])
+
+    def test_a_proxy_in_the_environment_is_not_used(self):
+        self.use_server(self.base + "/buttons")
+
+        with mock.patch.dict(os.environ, {"HTTP_PROXY": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9"}):
+            result = board.run_action(self.root, "FinishGame", {"inputs": {}})
+
+        self.assertEqual(result["exitCode"], 0)
+
+    def test_a_server_that_is_down_is_reported_not_raised(self):
+        self.use_server("http://127.0.0.1:9/buttons", status="http://127.0.0.1:9/state")
+
+        with self.assertRaises(board.ApiError) as raised:
+            board.run_action(self.root, "FinishGame", {})
+
+        self.assertEqual(board.server_button_list(self.root), {"buttons": [], "reachable": False})
+        self.assertEqual(board.server_status(self.root), {"items": [], "buttons": [], "reachable": False})
+        self.assertEqual(raised.exception.error, "server-unreachable")
+
+    def test_a_server_that_speaks_no_http_is_unreachable(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        self.addCleanup(listener.close)
+
+        def answer_garbage():
+            connection, _ = listener.accept()
+            connection.recv(4096)
+            connection.sendall(b"garbage\r\n")
+            connection.close()
+
+        threading.Thread(target=answer_garbage, daemon=True).start()
+        self.use_server(f"http://127.0.0.1:{listener.getsockname()[1]}/buttons")
+
+        self.assertEqual(board.server_button_list(self.root), {"buttons": [], "reachable": False})
+
+    def test_the_state_lists_its_items_and_buttons(self):
+        self.use_server(self.base + "/buttons", status=self.base + "/state")
+
+        self.assertEqual(board.server_status(self.root), {
+            "items": [{"label": "Clock", "value": "Tue 3:00 PM ET"}], "buttons": ["EmptyDatabase"], "reachable": True})
+
+    def test_only_a_local_server_is_called(self):
+        for url in ("https://localhost/buttons", "http://example.com/buttons", "http://localhost.example.com/b",
+                    "http://evil@example.com/b", "http://localhost:5199@evil.com/b", "http://[::1]@evil.com/b",
+                    "http://localhost@localhost/b", "http://[::1", "http://localhost:port/b"):
+            self.use_server(url)
+            with self.assertRaises(board.ApiError) as raised:
+                board.server_button_list(self.root)
+            self.assertEqual(raised.exception.error, "bad-server-url", url)
+
+    def test_a_bad_server_url_leaves_the_commands_listed(self):
+        self.use_server("http://example.com/buttons", actions=[{"id": "seed", "label": "Seed", "command": "echo"}])
+
+        listed = board.action_list(self.root)
+
+        self.assertEqual([a["id"] for a in listed["actions"]], ["seed"])
+        self.assertIn("http://localhost", listed["server"]["error"])
+
+    def test_the_local_hosts_in_any_case_are_allowed(self):
+        for url in ("http://[::1]:5199/b", "HTTP://LOCALHOST:5199/b", "http://127.0.0.1/b"):
+            self.assertEqual(button_server.local_url(url, "url"), url)
+
+    def test_the_board_needs_its_token_for_the_state_and_passes_the_inputs_on(self):
+        self.use_server(self.base + "/buttons", status=self.base + "/state")
+        server = board.BoardServer(self.root)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def call(method, path, body=None, token=True):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=30)
+            headers = {"Host": f"127.0.0.1:{server.server_address[1]}", "Content-Type": "application/json"}
+            if token:
+                headers["X-Flow-Token"] = server.token
+            connection.request(method, path, body=None if body is None else json.dumps(body), headers=headers)
+            response = connection.getresponse()
+            content = json.loads(response.read() or b"null")
+            connection.close()
+            return response.status, content
+
+        self.assertEqual(call("GET", "/api/state", token=False)[0], 403)
+        self.assertEqual(call("GET", "/api/state")[1]["reachable"], True)
+        status, result = call("POST", "/api/actions/FinishGame", {"inputs": {"gameId": 7}})
+
+        self.assertEqual((status, result["exitCode"]), (200, 0))
+        self.assertEqual(FakeButtonServer.received, [("/buttons/FinishGame", {"gameId": 7})])
 
 
 class MetaWithoutBoardFileTests(unittest.TestCase):

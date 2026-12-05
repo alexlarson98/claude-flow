@@ -25,6 +25,17 @@ Read a doc when its row applies, and only the part you need.
   file again unless it has changed. Build and test with the quiet commands in `.claude/flow/project.md`,
   which print only the failures and the totals.
 
+## Git
+
+- Work on a branch, `feat/<short-name>`, from the default branch. Never commit to it directly.
+- Commit only when the owner says yes. Then push and open a pull request; the owner merges. Never force-push.
+- No commit or pull request credits Claude: no `Co-Authored-By` trailer, no "Generated with" line.
+- Look at `git status` before committing, and stage files by name. Leave out changes the work didn't make.
+- Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`. If one is staged,
+  stop and say so.
+- Do commit what flow keeps in the repo: `docs/features/`, `docs/ai-usage/sessions/`, `.claude/settings.json`
+  and `.claude/flow/`.
+
 ## Code style
 
 Readability and efficiency come first. Line count loses to both.
