@@ -14,6 +14,8 @@ and `/flow:ai-tune` reads that log to propose cheaper ways of working.
 |---|---|---|
 | `/flow:init` | Sets a repo up: CLAUDE.md, `.claude/flow/project.md`, `docs/system.md`, backlog, todo, settings, quiet test scripts | Once per repo, when you ask |
 | `/flow:feature` | Plans a feature with you, then builds it one phase per session | When you start or resume a feature |
+| `/flow:board` | Opens the project board in the browser: every skill, agent and hook, and where each feature stands | When you ask |
+| `/flow:suggest` | Notes a change you want in the plugin itself in `.claude/flow/suggestions.md`, and sends the notes to the plugin's repo as GitHub issues | When you ask, or when the session start says notes are waiting |
 | `/flow:ai-tune` | Reads the usage report and proposes changes to CLAUDE.md, skills, agents or hooks, each with its evidence | When you ask |
 | `flow:code-scout` | Finds the code a change should reuse and everything it could reach. Read-only | Before each phase is designed |
 | `flow:phase-reviewer` | Looks for breaking changes, missing tests and code in the wrong shape. Read-only | After each phase is built, and after a small change to a risk |
@@ -43,8 +45,13 @@ claude plugin install flow@claude-flow --scope project
 
 This writes `extraKnownMarketplaces` and `enabledPlugins` into the repo's `.claude/settings.json`. Commit it.
 
-To update, run `claude plugin marketplace update claude-flow`, or use the `/plugin` screen. The version is in
-`.claude-plugin/plugin.json`.
+Then add `"autoUpdate": true` to the `claude-flow` entry under `extraKnownMarketplaces` (`/flow:init` does
+this). Third-party marketplaces don't update on their own otherwise. With it, Claude Code checks within ten
+minutes of a session's first message, installs a new version and says "Plugin updated"; `/reload-plugins` loads
+it at once, or the next session does. Every repo on the plugin then runs the same version.
+
+To update by hand, run `claude plugin marketplace update claude-flow`, then `claude plugin update flow@claude-flow`.
+The version is in `.claude-plugin/plugin.json`.
 
 ## Set a repo up
 
@@ -147,14 +154,32 @@ session, one per line, to `.claude/flow/framework-paths`.
 `python scripts/log_sessions.py --all` backfills sessions from other branches; `--all --refresh` logs every
 session again after a new field.
 
-## Optional: a project board
+## The board
 
-The feature files have fixed shapes, so a board can read them: phases and percentages from the README,
-**Next step** from `progress.md`, findings from `reviews.md`, tests and wording from the JSON files, the order
-from `backlog.md` and deferred work from `todo.md`. The formats are in
-[skills/feature/formats.md](skills/feature/formats.md). Add to them, never reshape them.
+`/flow:board` starts a small local server (Python, standard library, `127.0.0.1` only) and opens the board in
+the browser. It runs until the session ends.
 
-The board itself is not shipped. Without one, the JSON files are edited by hand.
+| Tab | Shows | On |
+|---|---|---|
+| Guide | Every skill, agent and hook, from the plugin and the repo, read from their files each time, plus `project.md` | Always |
+| Features | Each feature's current phase, next step, its phases' steps, and its open findings, tests and wording | Always |
+| Tests | The manual tests, each with a Complete toggle that sets `completedOn` | `board.json` |
+| Review | The wording review, with Keep, Use suggestion, Use old wording or Rewrite, and a note | `board.json` |
+| Usage | The usage report from the session log | `board.json` |
+
+A repo builds on it in `.claude/flow/board/`, never by changing the plugin:
+
+| File | Does |
+|---|---|
+| `board.json` | `{ "tabs": ["tests", "review", "usage"] }`, any of the three |
+| `*.md`, `*.html` | A tab of the repo's own, titled from its first heading. `10-deploy.md` sorts before `20-data.md`. An HTML tab is one self-contained file: the board serves it nothing else from the folder |
+| `actions.json` | Buttons: `{ "actions": [{ "id": "seed", "label": "Seed LocalDB", "command": "bash scripts/seed", "tab": "guide", "confirm": "Wipe and reseed?" }] }`. A command runs from the repo root for up to two minutes, and its output shows under the button |
+
+A repo with its own test tools leaves Tests and Review off and keeps using those. Each run makes a token: the
+link `/flow:board` prints carries it, and the page sends it with every request, so nothing without the link (another
+site open in the browser, another program on the machine) can read the repo through the board, change files or run
+buttons. The API is in [board/CONTRACT.md](board/CONTRACT.md); the file formats it reads are in
+[skills/feature/formats.md](skills/feature/formats.md).
 
 ## Known limits
 

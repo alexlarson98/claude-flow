@@ -263,6 +263,15 @@ class LogSessionsTests(unittest.TestCase):
         self.assertEqual((run.returncode, run.stdout, run.stderr), (0, "", ""))
 
     @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_counts_unsent_plugin_suggestions(self):
+        self.write_repo_file(".claude/flow/project.md", "# Project")
+        self.write_repo_file(".claude/flow/suggestions.md", "# Notes\n\n- [ ] one\n- [x] sent (#3)\n- [ ] two\n")
+
+        run = self.run_session_status()
+
+        self.assertIn("suggestions.md: 2. Suggest /flow:suggest", run.stdout)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
     def test_session_status_prints_the_branch_feature(self):
         subprocess.run(["git", "checkout", "-q", "-b", "fix/thing"], cwd=self.repo, check=True)
         self.write_repo_file("docs/features/thing/progress.md", "**Current phase:** 2\nNext: build it\n")

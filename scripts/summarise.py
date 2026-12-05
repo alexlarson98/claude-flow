@@ -49,6 +49,13 @@ def long_sessions(sessions):
             if entry["requests"] > REQUEST_LIMIT or compactions_of(entry) > COMPACTION_LIMIT]
 
 
+def long_share(sessions):
+    """The long sessions' share of all tokens, as a whole percent."""
+    long_tokens = sum(total_tokens(entry) for entry in long_sessions(sessions))
+    all_tokens = sum(total_tokens(entry) for entry in sessions)
+    return 100 * long_tokens // max(all_tokens, 1)
+
+
 def files_read(sessions):
     files = defaultdict(lambda: {"reads": 0, "chars": 0, "sessions": 0})
     for entry in sessions:
@@ -124,9 +131,7 @@ def version_part(sessions):
 
 def long_sessions_part(sessions):
     long = long_sessions(sessions)
-    long_tokens = sum(total_tokens(entry) for entry in long)
-    all_tokens = sum(total_tokens(entry) for entry in sessions)
-    share = 100 * long_tokens // max(all_tokens, 1)
+    share = long_share(sessions)
     heading = f"## Long sessions (over {REQUEST_LIMIT} requests or any compaction): {share}% of all tokens"
     if not long:
         return heading + "\n\nNone."

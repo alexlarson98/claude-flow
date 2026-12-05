@@ -1,0 +1,603 @@
+"""Serves the project board: board/index.html and the API it reads, described in board/CONTRACT.md.
+
+    python board.py                  a free port, and opens the browser
+    python board.py --port 8765 --repo PATH --no-browser
+
+It listens on 127.0.0.1 only. Each run makes a token, carried by the link it prints and sent with every request,
+so nothing else that can reach the port can read the repo's files or run its actions.
+"""
+
+import argparse
+import hmac
+import html
+import json
+import mimetypes
+import os
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import traceback
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+from feature_files import (ApiError, answer_wording, complete_test, parse_phases, progress_field, read_json,
+                           wording_answer)
+from feature_status import open_counts
+from log_sessions import find_repo_root, finished_sessions, git, local_date, total_tokens, compactions_of
+from summarise import TOP_FILES, by_version, files_read, images_read, long_sessions, long_share, unused_rows
+
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BOARD_FOLDER = os.path.join(PLUGIN_ROOT, "board")
+FEATURES = os.path.join("docs", "features")
+REPO_BOARD = os.path.join(".claude", "flow", "board")
+PROJECT_FILE = os.path.join(".claude", "flow", "project.md")
+
+ACTION_TIMEOUT = 120
+OUTPUT_LINES = 200
+UNUSED_DAYS = 30
+MAX_BODY = 1_000_000
+
+OPTIONAL_TABS = {"tests": "Manual tests", "review": "Wording", "usage": "Usage"}
+HOOK_SCRIPTS = {
+    "session-status.sh": "Prints the branch's feature, its next step and what is open, then logs new sessions.",
+    "log_sessions.py": "Logs the session that ended.",
+}
+STATIC_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+
+# The server answers requests on many threads; one change to a JSON file at a time keeps both changes.
+
+
+def not_found(message="There is nothing here."):
+    return ApiError(404, "not-found", message)
+
+
+def read_text(path):
+    with open(path, encoding="utf-8-sig") as f:
+        return f.read()
+
+
+def read_optional_text(path):
+    return read_text(path) if os.path.isfile(path) else None
+
+
+def inside(folder, name):
+    """The file `name` in `folder`, or None when the name leads outside it."""
+    folder = os.path.realpath(folder)
+    path = os.path.realpath(os.path.join(folder, name))
+    if os.path.commonpath([folder, path]) != folder or path == folder:
+        return None
+    return path
+
+
+# --- Meta -------------------------------------------------------------------------------------------------
+
+def plugin_manifest():
+    return read_json(os.path.join(PLUGIN_ROOT, ".claude-plugin", "plugin.json")) or {}
+
+
+def optional_tabs(root):
+    path = os.path.join(root, REPO_BOARD, "board.json")
+    settings = (read_json(path) if os.path.isfile(path) else None) or {}
+    chosen = []
+    for tab_id in settings.get("tabs", []):
+        if tab_id in OPTIONAL_TABS and tab_id not in chosen:
+            chosen.append(tab_id)
+    return [{"id": tab_id, "title": OPTIONAL_TABS[tab_id], "kind": "builtin"} for tab_id in chosen]
+
+
+def meta(root):
+    tabs = [{"id": "guide", "title": "Guide", "kind": "builtin"},
+            {"id": "features", "title": "Features", "kind": "builtin"}]
+    tabs += optional_tabs(root)
+    tabs += [{"id": tab["id"], "title": tab["title"], "kind": "repo"} for tab in repo_tabs(root)]
+    return {
+        "repo": os.path.basename(os.path.normpath(root)),
+        "branch": git(root, "branch", "--show-current"),
+        "pluginVersion": plugin_manifest().get("version", ""),
+        "tabs": tabs,
+    }
+
+
+# --- Guide ------------------------------------------------------------------------------------------------
+
+def unquoted(value):
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def split_frontmatter(text):
+    """The `key: value` lines between the opening `---` lines, and the Markdown after them."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}, text
+    for end, line in enumerate(lines[1:], start=1):
+        if line.strip() != "---":
+            continue
+        fields = {}
+        for field in lines[1:end]:
+            key, colon, value = field.partition(":")
+            if colon and not field[:1].isspace():
+                fields[key.strip()] = unquoted(value.strip())
+        return fields, "\n".join(lines[end + 1:]).lstrip("\n")
+    return {}, text
+
+
+def part(path, fallback_name, source, invoke_prefix):
+    fields, body = split_frontmatter(read_text(path))
+    name = fields.get("name") or fallback_name
+    return {
+        "name": name,
+        "invoke": invoke_prefix + name,
+        "source": source,
+        "description": fields.get("description", ""),
+        "body": body,
+    }
+
+
+def skill_parts(folder, source, invoke_prefix):
+    if not os.path.isdir(folder):
+        return []
+    parts = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name, "SKILL.md")
+        if os.path.isfile(path):
+            parts.append(part(path, name, source, invoke_prefix))
+    return parts
+
+
+def agent_parts(folder, source, invoke_prefix):
+    if not os.path.isdir(folder):
+        return []
+    parts = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if name.endswith(".md") and os.path.isfile(path):
+            parts.append(part(path, name[:-len(".md")], source, invoke_prefix))
+    return parts
+
+
+def hook_does(command):
+    for script, does in HOOK_SCRIPTS.items():
+        if script in command:
+            return does
+    return command
+
+
+def hook_rows():
+    config = read_json(os.path.join(PLUGIN_ROOT, "hooks", "hooks.json")) or {}
+    rows = []
+    for event, groups in config.get("hooks", {}).items():
+        for group in groups:
+            for hook in group.get("hooks", []):
+                command = hook.get("command", "")
+                rows.append({"event": event, "command": command, "does": hook_does(command)})
+    return rows
+
+
+def guide(root):
+    plugin = plugin_manifest().get("name", "flow")
+    repo_claude = os.path.join(root, ".claude")
+    skills = (skill_parts(os.path.join(PLUGIN_ROOT, "skills"), "plugin", f"/{plugin}:")
+              + skill_parts(os.path.join(repo_claude, "skills"), "repo", "/"))
+    agents = (agent_parts(os.path.join(PLUGIN_ROOT, "agents"), "plugin", f"{plugin}:")
+              + agent_parts(os.path.join(repo_claude, "agents"), "repo", ""))
+    return {
+        "skills": skills,
+        "agents": agents,
+        "hooks": hook_rows(),
+        "project": read_optional_text(os.path.join(root, PROJECT_FILE)),
+    }
+
+
+# --- Features ---------------------------------------------------------------------------------------------
+
+def feature_names(root):
+    folder = os.path.join(root, FEATURES)
+    if not os.path.isdir(folder):
+        return []
+    return sorted(name for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name, "README.md")))
+
+
+def feature_folder(root, name):
+    if name not in feature_names(root):
+        raise ApiError(404, "unknown-feature", "There is no feature by that name.")
+    return os.path.join(root, FEATURES, name)
+
+
+def feature_summary(root, name):
+    folder = os.path.join(root, FEATURES, name)
+    progress = read_optional_text(os.path.join(folder, "progress.md")) or ""
+    return {
+        "name": name,
+        "currentPhase": progress_field(progress, "Current phase"),
+        "nextStep": progress_field(progress, "Next step"),
+        "phases": parse_phases(read_text(os.path.join(folder, "README.md"))),
+        "open": open_counts(folder),
+    }
+
+
+def features(root):
+    return [feature_summary(root, name) for name in feature_names(root)]
+
+
+def feature_files(root, file_name):
+    """Each feature's copy of the file that reads as JSON, by feature name."""
+    found = []
+    for name in feature_names(root):
+        path = os.path.join(root, FEATURES, name, file_name)
+        content = read_json(path) if os.path.isfile(path) else None
+        if content is not None:
+            found.append((name, content))
+    return found
+
+
+def feature_json_path(root, feature, file_name):
+    path = os.path.join(feature_folder(root, feature), file_name)
+    if not os.path.isfile(path):
+        raise ApiError(404, "no-file", f"That feature has no {file_name}.")
+    return path
+
+
+def post_test_complete(root, body):
+    path = feature_json_path(root, body.get("feature"), "manual-tests.json")
+    return complete_test(path, body.get("id"), body.get("done"))
+
+
+def post_review_answer(root, body):
+    path = feature_json_path(root, body.get("feature"), "wording-review.json")
+    answer = wording_answer(body.get("choice"), body.get("text"), body.get("note"))
+    return answer_wording(path, body.get("id"), answer)
+
+
+def tests_list(root):
+    return [{"feature": name, "plan": plan} for name, plan in feature_files(root, "manual-tests.json")]
+
+
+def review_list(root):
+    return [{"feature": name, "entries": review.get("entries", [])}
+            for name, review in feature_files(root, "wording-review.json")]
+
+
+# --- Usage ------------------------------------------------------------------------------------------------
+
+def long_row(entry):
+    return {
+        "end": entry["end"],
+        "branch": entry.get("branch"),
+        "phase": entry.get("phase", ""),
+        "requests": entry["requests"],
+        "peakContext": entry.get("peakContext", 0),
+        "compactions": compactions_of(entry),
+        "tokens": total_tokens(entry),
+    }
+
+
+def file_row(path, read):
+    return {
+        "path": path,
+        "sessions": read["sessions"],
+        "reads": read["reads"],
+        "readAgain": read["reads"] - read["sessions"],
+        "chars": read["chars"],
+    }
+
+
+def usage(root):
+    sessions = finished_sessions(root)
+    claude_md = read_optional_text(os.path.join(root, "CLAUDE.md")) or ""
+    return {
+        "sessions": len(sessions),
+        "first": local_date(sessions[0]["end"]) if sessions else None,
+        "last": local_date(sessions[-1]["end"]) if sessions else None,
+        "versions": by_version(sessions),
+        "long": [long_row(entry) for entry in long_sessions(sessions)],
+        "longShare": long_share(sessions),
+        "files": [file_row(path, read) for path, read in files_read(sessions)[:TOP_FILES]],
+        "images": images_read(sessions),
+        "outsideRepo": sum(entry.get("readsOutsideRepo", 0) for entry in sessions),
+        "unused": unused_rows(sessions, claude_md, UNUSED_DAYS),
+    }
+
+
+# --- Repo tabs and actions --------------------------------------------------------------------------------
+
+TAB_FORMATS = {".md": "markdown", ".html": "html"}
+
+
+def tab_title(text, tab_format):
+    if tab_format == "markdown":
+        heading = re.search(r"^# (.+)$", text, re.M)
+        return heading.group(1).strip() if heading else None
+    title = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+    return html.unescape(title.group(1)).strip() if title else None
+
+
+def unique_id(tab_id, taken):
+    """`tab_id`, or `tab_id-2`, `-3` and on when a built-in or earlier tab has it."""
+    candidate = tab_id
+    number = 2
+    while candidate in taken:
+        candidate = f"{tab_id}-{number}"
+        number += 1
+    return candidate
+
+
+def repo_tabs(root):
+    """Each .md or .html file in the repo's board folder, by file name. A leading `10-` orders it and is dropped."""
+    folder = os.path.join(root, REPO_BOARD)
+    if not os.path.isdir(folder):
+        return []
+    tabs = []
+    taken = {"guide", "features", *OPTIONAL_TABS}
+    for name in sorted(os.listdir(folder)):
+        stem, extension = os.path.splitext(name)
+        tab_format = TAB_FORMATS.get(extension.lower())
+        path = os.path.join(folder, name)
+        if not tab_format or not os.path.isfile(path):
+            continue
+        tab_id = unique_id(re.sub(r"^\d+-", "", stem), taken)
+        taken.add(tab_id)
+        title = tab_title(read_text(path), tab_format) or tab_id
+        tabs.append({"id": tab_id, "title": title, "format": tab_format, "file": name, "path": path})
+    return tabs
+
+
+def repo_tab(root, tab_id):
+    for tab in repo_tabs(root):
+        if tab["id"] != tab_id:
+            continue
+        if tab["format"] == "html":
+            content = "/repo-tab/" + quote(tab["file"])
+        else:
+            content = read_text(tab["path"])
+        return {"id": tab["id"], "title": tab["title"], "format": tab["format"], "content": content}
+    raise not_found("There is no tab by that name.")
+
+
+def repo_board_file(root, name):
+    """A file from the repo's board folder. Its JSON files stay out of reach, since actions.json holds commands."""
+    path = inside(os.path.join(root, REPO_BOARD), name)
+    if path is None:
+        raise ApiError(403, "outside-board", "Only files in .claude/flow/board/ can be shown.")
+    if not os.path.isfile(path) or path.lower().endswith(".json"):
+        raise not_found()
+    return path
+
+
+def read_actions(root):
+    path = os.path.join(root, REPO_BOARD, "actions.json")
+    if not os.path.isfile(path):
+        return []
+    content = read_json(path)
+    if content is None:
+        raise ApiError(500, "invalid-json", "actions.json is not valid JSON.")
+    return content.get("actions", [])
+
+
+def action_list(root):
+    return [{"id": action["id"], "label": action.get("label", action["id"]), "tab": action.get("tab", "guide"),
+             "confirm": action.get("confirm")}
+            for action in read_actions(root)]
+
+
+def kill_tree(process):
+    """The shell's children too, or a command they started would hold the output open past the limit."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+
+
+def run_command(command, folder):
+    process = subprocess.Popen(command, shell=True, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+    try:
+        output, _ = process.communicate(timeout=ACTION_TIMEOUT)
+        exit_code = process.returncode
+        stopped = ""
+    except subprocess.TimeoutExpired:
+        kill_tree(process)
+        output, _ = process.communicate()
+        exit_code = None
+        stopped = f"\nStopped after {ACTION_TIMEOUT} seconds."
+
+    text = output.decode("utf-8", errors="replace") + stopped
+    last_lines = text.splitlines()[-OUTPUT_LINES:]
+    return {"exitCode": exit_code, "output": "\n".join(last_lines)}
+
+
+def run_action(root, action_id):
+    for action in read_actions(root):
+        if action.get("id") == action_id:
+            return run_command(action["command"], root)
+    raise ApiError(404, "unknown-action", "There is no action by that name.")
+
+
+# --- The server -------------------------------------------------------------------------------------------
+
+GET_ROUTES = {
+    "/api/meta": meta,
+    "/api/guide": guide,
+    "/api/features": features,
+    "/api/tests": tests_list,
+    "/api/review": review_list,
+    "/api/usage": usage,
+    "/api/actions": action_list,
+}
+POST_ROUTES = {
+    "/api/tests/complete": post_test_complete,
+    "/api/review/answer": post_review_answer,
+}
+
+
+NO_TOKEN_PAGE = "<!DOCTYPE html><title>Board</title><p>Open the board from the link /flow:board printed.</p>"
+
+
+def board_page(token):
+    path = os.path.join(BOARD_FOLDER, "index.html")
+    if not os.path.isfile(path):
+        raise not_found("board/index.html is missing from the plugin.")
+    page = read_text(path)
+    script = f'<script>window.FLOW_TOKEN="{token}"</script>'
+    head_end = re.search(r"</head>", page, re.I)
+    if not head_end:
+        return script + page
+    return page[:head_end.start()] + script + page[head_end.start():]
+
+
+def board_file(name):
+    path = inside(BOARD_FOLDER, name)
+    if path is None or not os.path.isfile(path) or os.path.splitext(path)[1].lower() not in STATIC_TYPES:
+        raise not_found()
+    return path
+
+
+class BoardServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, repo, port=0):
+        super().__init__(("127.0.0.1", port), BoardHandler)
+        self.repo = repo
+        self.token = secrets.token_urlsafe(32)
+
+    @property
+    def port(self):
+        return self.server_address[1]
+
+    def token_matches(self, sent):
+        return hmac.compare_digest(sent.encode("utf-8", errors="replace"), self.token.encode())
+
+    def allowed_hosts(self):
+        return {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
+
+
+class BoardHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.answer(self.get)
+
+    def do_POST(self):
+        self.answer(self.post)
+
+    def log_message(self, format, *args):
+        pass
+
+    def answer(self, route):
+        try:
+            # A page on another site can point its own name at 127.0.0.1; its requests carry that name.
+            if self.headers.get("Host") not in self.server.allowed_hosts():
+                raise ApiError(403, "bad-host", "The board only answers on 127.0.0.1 or localhost.")
+            route(urlsplit(self.path))
+        except ApiError as error:
+            self.send_json(error.status, {"error": error.error, "message": error.message})
+        except Exception:
+            traceback.print_exc()
+            self.send_json(500, {"error": "server-error", "message": "The board server failed. See its window."})
+
+    def get(self, url):
+        path = url.path
+        query_token = parse_qs(url.query).get("token", [""])[0]
+        if path.startswith("/api/"):
+            self.check_token(self.headers.get("X-Flow-Token", ""))
+        elif path.startswith("/repo-tab/"):
+            self.check_token(query_token)
+        elif path in ("/", "/index.html") and not self.server.token_matches(query_token):
+            self.send_bytes(403, NO_TOKEN_PAGE.encode("utf-8"), STATIC_TYPES[".html"])
+            return
+
+        root = self.server.repo
+        if path in GET_ROUTES:
+            self.send_json(200, GET_ROUTES[path](root))
+        elif path.startswith("/api/tab/"):
+            self.send_json(200, repo_tab(root, unquote(path[len("/api/tab/"):])))
+        elif path.startswith("/api/"):
+            raise not_found()
+        elif path.startswith("/repo-tab/"):
+            self.send_file(repo_board_file(root, unquote(path[len("/repo-tab/"):])))
+        elif path in ("/", "/index.html"):
+            self.send_bytes(200, board_page(self.server.token).encode("utf-8"), STATIC_TYPES[".html"])
+        else:
+            self.send_file(board_file(unquote(path[1:])))
+
+    def post(self, url):
+        path = url.path
+        self.check_token(self.headers.get("X-Flow-Token", ""))
+        root = self.server.repo
+        body = self.read_body()
+        if path in POST_ROUTES:
+            self.send_json(200, POST_ROUTES[path](root, body))
+        elif path.startswith("/api/actions/"):
+            self.send_json(200, run_action(root, unquote(path[len("/api/actions/"):])))
+        else:
+            raise not_found()
+
+    def check_token(self, sent):
+        if not self.server.token_matches(sent):
+            raise ApiError(403, "bad-token", "Open the board again from the link /flow:board printed.")
+
+    def read_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            raise ApiError(413, "too-large", "That request is too large.")
+        if not length:
+            return {}
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except ValueError:
+            raise ApiError(400, "bad-json", "The request body is not valid JSON.")
+        if not isinstance(body, dict):
+            raise ApiError(400, "bad-json", "The request body must be a JSON object.")
+        return body
+
+    def send_json(self, status, content):
+        body = json.dumps(content, ensure_ascii=False).encode("utf-8")
+        self.send_bytes(status, body, "application/json; charset=utf-8")
+
+    def send_file(self, path):
+        extension = os.path.splitext(path)[1].lower()
+        content_type = STATIC_TYPES.get(extension) or mimetypes.guess_type(path)[0] or "application/octet-stream"
+        with open(path, "rb") as f:
+            self.send_bytes(200, f.read(), content_type)
+
+    def send_bytes(self, status, body, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--repo")
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+
+    root = os.path.abspath(args.repo) if args.repo else find_repo_root()
+    server = BoardServer(root, args.port)
+    url = f"http://127.0.0.1:{server.port}/?token={server.token}"
+    print(f"Board: {url}", flush=True)
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,91 @@
+"""What a feature still has open: unticked review findings, manual tests not complete, wording not settled.
+The session-start status and the board both read it from here, so the rule has one home.
+
+    python feature_status.py docs/features/<name>   print the feature's Open line
+"""
+
+import os
+import re
+import sys
+
+from feature_files import read_json
+
+
+def unticked_reviews(folder):
+    path = os.path.join(folder, "reviews.md")
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as f:
+        return len(re.findall(r"^\s*- \[ \]", f.read(), re.M))
+
+
+def incomplete_tests(plan):
+    return [test["id"] for group in plan.get("groups", []) for test in group.get("tests", [])
+            if not test.get("completedOn")]
+
+
+def choice_of(entry):
+    return (entry.get("answer") or {}).get("choice")
+
+
+def unanswered_wording(entries):
+    return [entry["id"] for entry in entries if not choice_of(entry)]
+
+
+def unapplied_wording(entries):
+    return [entry["id"] for entry in entries if choice_of(entry) and not entry.get("appliedOn")]
+
+
+def open_work(folder):
+    """Each kind of open item by id, and the JSON files that could not be read."""
+    work = {"reviews": unticked_reviews(folder), "tests": [], "unanswered": [], "unapplied": [], "invalid": []}
+
+    tests = os.path.join(folder, "manual-tests.json")
+    if os.path.exists(tests):
+        plan = read_json(tests)
+        if plan is None:
+            work["invalid"].append("manual-tests.json")
+        else:
+            work["tests"] = incomplete_tests(plan)
+
+    wording = os.path.join(folder, "wording-review.json")
+    if os.path.exists(wording):
+        review = read_json(wording)
+        if review is None:
+            work["invalid"].append("wording-review.json")
+        else:
+            entries = review.get("entries", [])
+            work["unanswered"] = unanswered_wording(entries)
+            work["unapplied"] = unapplied_wording(entries)
+    return work
+
+
+def open_counts(folder):
+    work = open_work(folder)
+    return {
+        "reviews": work["reviews"],
+        "tests": len(work["tests"]),
+        "wording": len(work["unanswered"]) + len(work["unapplied"]),
+    }
+
+
+def open_line(folder):
+    work = open_work(folder)
+    items = []
+    if work["reviews"]:
+        items.append(f"{work['reviews']} review findings unticked")
+    if "manual-tests.json" in work["invalid"]:
+        items.append("manual-tests.json is not valid JSON")
+    if work["tests"]:
+        items.append(f"manual tests not complete: {', '.join(work['tests'])}")
+    if "wording-review.json" in work["invalid"]:
+        items.append("wording-review.json is not valid JSON")
+    if work["unanswered"]:
+        items.append(f"wording waiting on the owner: {', '.join(work['unanswered'])}")
+    if work["unapplied"]:
+        items.append(f"wording answered, not applied yet: {', '.join(work['unapplied'])}")
+    return "Open: " + ("; ".join(items) if items else "nothing (reviews, manual tests, wording).")
+
+
+if __name__ == "__main__":
+    print(open_line(sys.argv[1]))

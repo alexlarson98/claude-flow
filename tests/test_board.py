@@ -1,0 +1,441 @@
+"""Tests for board.py, feature_files.py and feature_status.py, against a made-up repo and a server on a free port."""
+
+import http.client
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import date
+from unittest import mock
+
+SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+sys.path.insert(0, SCRIPTS)
+import board  # noqa: E402
+import feature_files  # noqa: E402
+import feature_status  # noqa: E402
+
+README = """# Leagues
+
+## Phases
+
+- [x] **1. Leagues exist.** Create and join.
+      - [x] Designed
+      - [x] Built
+      - [x] Reviewed
+      - [x] Tested by hand (dropped by the owner)
+      - [x] Shipped
+- [ ] **2. The week runs itself.** What the phase adds.
+      - [x] Designed
+      - [ ] Built
+      - [ ] Reviewed
+      - [ ] Tested by hand
+      - [ ] Shipped
+
+## Notes
+
+- [ ] not a phase
+"""
+
+PROGRESS = """# Progress
+
+**Current phase:** 2, the week runs itself.
+
+**Next step:** build the weekly job,
+then its tests.
+
+## Log
+
+- 2026-12-05: planned.
+"""
+
+REVIEWS = "## 2026-12-05\n\n- [ ] **Missing test.** one\n- [x] **Structure.** two\n"
+
+TESTS = {
+    "setup": ["Start the app"],
+    "groups": [{"title": "Phase 1", "tests": [
+        {"id": "t1", "title": "Joins", "steps": ["Click `Join`"], "expect": "Joined", "buttons": []},
+        {"id": "t2", "title": "Leaves – é", "steps": [], "expect": "Left", "buttons": [],
+         "completedOn": "2026-12-01"},
+    ]}],
+    "notes": [],
+}
+
+WORDING = {"entries": [
+    {"id": "w1", "screen": "Home", "place": "Title", "current": "Welcome", "files": ["a.ts"]},
+    {"id": "w2", "screen": "Home", "place": "Button", "current": "Go", "files": ["a.ts"],
+     "answer": {"choice": "Keep", "answeredOn": "2026-12-01"}},
+]}
+
+ACTIONS = {"actions": [
+    {"id": "hello", "label": "Say hi", "command": "python -c \"print('hi')\"", "confirm": "Sure?"},
+    {"id": "tests", "label": "Run tests", "command": "echo tests", "tab": "tests"},
+]}
+
+
+def write(root, relative, text, newline="\n"):
+    path = os.path.join(root, relative)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline=newline) as f:
+        f.write(text)
+
+
+def as_json(content):
+    return json.dumps(content, indent=2, ensure_ascii=False) + "\n"
+
+
+def make_repo():
+    root = tempfile.mkdtemp()
+    subprocess.run(["git", "init", "-q", root], check=True)
+    subprocess.run(["git", "-C", root, "symbolic-ref", "HEAD", "refs/heads/feat/leagues"], check=True)
+    feature = "docs/features/leagues/"
+    write(root, feature + "README.md", README)
+    write(root, feature + "progress.md", PROGRESS)
+    write(root, feature + "reviews.md", REVIEWS)
+    write(root, feature + "manual-tests.json", as_json(TESTS), newline="\r\n")
+    write(root, feature + "wording-review.json", as_json(WORDING))
+    write(root, "docs/features/no-readme/progress.md", PROGRESS)
+    write(root, ".claude/flow/project.md", "# Project\n\nCommands here.\n")
+    write(root, ".claude/flow/board/board.json", json.dumps({"tabs": ["usage", "tests", "nonsense"]}))
+    write(root, ".claude/flow/board/actions.json", json.dumps(ACTIONS))
+    write(root, ".claude/flow/board/20-notes.md", "Intro\n\n# Release notes\n\nText.\n")
+    write(root, ".claude/flow/board/10-deploy.html", "<html><head><title>Deploy &amp; run</title></head></html>")
+    write(root, ".claude/skills/migrate/SKILL.md", "---\nname: migrate\ndescription: \"Apply migrations.\"\n---\n\n# Migrate\n")
+    write(root, ".claude/agents/helper.md", "---\nname: helper\ndescription: Helps.\n---\nBody.\n")
+    write(root, ".claude/secret.txt", "secret")
+    return root
+
+
+class BoardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = make_repo()
+        cls.server = board.BoardServer(cls.root)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def request(self, method, path, body=None, token=True, host=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=30)
+        headers = {"Host": host or f"127.0.0.1:{self.server.port}"}
+        if token:
+            headers["X-Flow-Token"] = self.server.token
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        connection.request(method, path, body=data, headers=headers)
+        response = connection.getresponse()
+        raw = response.read()
+        connection.close()
+        is_json = response.getheader("Content-Type", "").startswith("application/json")
+        return response.status, json.loads(raw) if is_json else raw
+
+    def feature_file(self, name):
+        return os.path.join(self.root, "docs", "features", "leagues", name)
+
+    def test_meta_lists_the_builtin_tabs_then_the_chosen_optional_ones_then_the_repo_tabs(self):
+        status, meta = self.request("GET", "/api/meta")
+
+        self.assertEqual(status, 200)
+        self.assertEqual(meta["branch"], "feat/leagues")
+        self.assertEqual(meta["repo"], os.path.basename(self.root))
+        self.assertRegex(meta["pluginVersion"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual([(tab["id"], tab["kind"]) for tab in meta["tabs"]], [
+            ("guide", "builtin"), ("features", "builtin"), ("usage", "builtin"), ("tests", "builtin"),
+            ("deploy", "repo"), ("notes", "repo")])
+        self.assertEqual(meta["tabs"][4]["title"], "Deploy & run")
+        self.assertEqual(meta["tabs"][5]["title"], "Release notes")
+
+    def test_guide_lists_plugin_and_repo_parts_with_how_to_invoke_them(self):
+        _, guide = self.request("GET", "/api/guide")
+
+        skills = {skill["name"]: skill for skill in guide["skills"]}
+        self.assertEqual(skills["feature"]["invoke"], "/flow:feature")
+        self.assertEqual(skills["feature"]["source"], "plugin")
+        self.assertEqual(skills["migrate"]["invoke"], "/migrate")
+        self.assertEqual(skills["migrate"]["source"], "repo")
+        self.assertEqual(skills["migrate"]["description"], "Apply migrations.")
+        self.assertTrue(skills["migrate"]["body"].startswith("# Migrate"))
+
+        agents = {agent["name"]: agent for agent in guide["agents"]}
+        self.assertEqual(agents["code-scout"]["invoke"], "flow:code-scout")
+        self.assertEqual(agents["helper"]["invoke"], "helper")
+
+        self.assertEqual({hook["event"] for hook in guide["hooks"]}, {"SessionStart", "SessionEnd"})
+        self.assertTrue(all(hook["does"] != hook["command"] for hook in guide["hooks"]))
+        self.assertIn("Commands here.", guide["project"])
+
+    def test_features_read_phases_steps_progress_and_open_counts(self):
+        _, features = self.request("GET", "/api/features")
+
+        self.assertEqual([feature["name"] for feature in features], ["leagues"])
+        leagues = features[0]
+        self.assertEqual(leagues["currentPhase"], "2, the week runs itself.")
+        self.assertEqual(leagues["nextStep"], "build the weekly job, then its tests.")
+        self.assertEqual([(phase["title"], phase["done"]) for phase in leagues["phases"]],
+                         [("1. Leagues exist.", True), ("2. The week runs itself.", False)])
+        self.assertEqual(leagues["phases"][0]["steps"][3],
+                         {"label": "Tested by hand (dropped by the owner)", "done": True})
+        self.assertEqual([step["done"] for step in leagues["phases"][1]["steps"]],
+                         [True, False, False, False, False])
+        self.assertEqual(leagues["open"], {"reviews": 1, "tests": 1, "wording": 2})
+
+    def test_completing_a_test_changes_only_its_line(self):
+        path = self.feature_file("manual-tests.json")
+        with open(path, "rb") as f:
+            before = f.read()
+
+        status, plan = self.request("POST", "/api/tests/complete", {"feature": "leagues", "id": "t1", "done": True})
+        with open(path, "rb") as f:
+            completed = f.read()
+        self.request("POST", "/api/tests/complete", {"feature": "leagues", "id": "t1", "done": False})
+        with open(path, "rb") as f:
+            undone = f.read()
+
+        self.assertEqual(status, 200)
+        today = date.today().isoformat()
+        self.assertEqual(plan["groups"][0]["tests"][0]["completedOn"], today)
+        added_line = f',\r\n          "completedOn": "{today}"'.encode()
+        self.assertEqual(completed.count(added_line), 1)
+        self.assertEqual(completed.replace(added_line, b""), before)
+        self.assertEqual(undone, before)
+
+    def test_answering_wording_saves_the_answer(self):
+        status, entries = self.request("POST", "/api/review/answer",
+                                       {"feature": "leagues", "id": "w1", "choice": "rewrite", "text": "Hi", "note": "n"})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(entries[0]["answer"],
+                         {"choice": "Rewrite", "text": "Hi", "note": "n", "answeredOn": date.today().isoformat()})
+        with open(self.feature_file("wording-review.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["entries"][0]["answer"]["choice"], "Rewrite")
+
+        status, error = self.request("POST", "/api/review/answer", {"feature": "leagues", "id": "w1", "choice": "maybe"})
+        self.assertEqual((status, error["error"]), (400, "bad-choice"))
+
+    def test_a_rewrite_without_text_is_refused(self):
+        status, error = self.request("POST", "/api/review/answer", {"feature": "leagues", "id": "w1", "choice": "rewrite"})
+
+        self.assertEqual((status, error["error"]), (400, "missing-text"))
+
+    def test_a_feature_name_that_leads_outside_the_features_is_unknown(self):
+        status, error = self.request("POST", "/api/tests/complete", {"feature": "../..", "id": "t1", "done": True})
+
+        self.assertEqual((status, error["error"]), (404, "unknown-feature"))
+
+    def test_a_file_that_is_not_valid_json_is_left_alone(self):
+        folder = os.path.join(self.root, "docs", "features", "broken")
+        write(self.root, "docs/features/broken/README.md", README)
+        write(self.root, "docs/features/broken/manual-tests.json", "{bad")
+        try:
+            status, error = self.request("POST", "/api/tests/complete", {"feature": "broken", "id": "t1", "done": True})
+            with open(os.path.join(folder, "manual-tests.json"), encoding="utf-8") as f:
+                after = f.read()
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+        self.assertEqual((status, error["error"]), (409, "invalid-json"))
+        self.assertEqual(after, "{bad")
+
+    def test_a_post_without_the_token_is_refused(self):
+        status, error = self.request("POST", "/api/tests/complete", {"feature": "leagues", "id": "t1", "done": True},
+                                     token=False)
+
+        self.assertEqual(status, 403)
+        self.assertEqual(error["error"], "bad-token")
+        self.assertIn("message", error)
+
+    def test_an_api_get_without_the_token_is_refused(self):
+        status, error = self.request("GET", "/api/meta", token=False)
+
+        self.assertEqual((status, error["error"]), (403, "bad-token"))
+
+    def test_the_page_needs_the_token_in_its_link(self):
+        status, page = self.request("GET", f"/?token={self.server.token}", token=False)
+        self.assertEqual(status, 200)
+        self.assertIn(f'window.FLOW_TOKEN="{self.server.token}"'.encode(), page)
+
+        for path in ("/", "/index.html", "/?token=wrong", "/index.html?token="):
+            with self.subTest(path=path):
+                status, page = self.request("GET", path, token=False)
+                self.assertEqual(status, 403)
+                self.assertIn(b"Open the board from the link /flow:board printed.", page)
+                self.assertNotIn(self.server.token.encode(), page)
+
+    def test_a_request_for_another_host_is_refused(self):
+        status, error = self.request("GET", "/api/meta", host=f"evil.example:{self.server.port}")
+
+        self.assertEqual((status, error["error"]), (403, "bad-host"))
+
+    def test_repo_tab_files_are_served_and_nothing_outside_the_folder(self):
+        token = f"?token={self.server.token}"
+        status, page = self.request("GET", "/repo-tab/10-deploy.html" + token)
+        self.assertEqual(status, 200)
+        self.assertIn(b"<title>", page)
+
+        for path in ("/repo-tab/../secret.txt", "/repo-tab/..%2Fsecret.txt", "/repo-tab/..%5Csecret.txt"):
+            with self.subTest(path=path):
+                status, _ = self.request("GET", path + token)
+                self.assertIn(status, (403, 404))
+        status, _ = self.request("GET", "/repo-tab/actions.json" + token)
+        self.assertEqual(status, 404)
+
+        status, error = self.request("GET", "/repo-tab/10-deploy.html")
+        self.assertEqual((status, error["error"]), (403, "bad-token"))
+
+    def test_a_repo_tab_answers_markdown_or_a_frame_url(self):
+        _, notes = self.request("GET", "/api/tab/notes")
+        _, deploy = self.request("GET", "/api/tab/deploy")
+
+        self.assertEqual(notes["format"], "markdown")
+        self.assertIn("# Release notes", notes["content"])
+        self.assertEqual(deploy, {"id": "deploy", "title": "Deploy & run", "format": "html",
+                                  "content": "/repo-tab/10-deploy.html"})
+
+    def test_actions_are_listed_without_their_commands_and_run(self):
+        _, actions = self.request("GET", "/api/actions")
+        self.assertEqual(actions, [
+            {"id": "hello", "label": "Say hi", "tab": "guide", "confirm": "Sure?"},
+            {"id": "tests", "label": "Run tests", "tab": "tests", "confirm": None},
+        ])
+
+        status, result = self.request("POST", "/api/actions/hello")
+        self.assertEqual(status, 200)
+        self.assertEqual(result, {"exitCode": 0, "output": "hi"})
+
+    def test_an_action_past_the_limit_is_stopped(self):
+        command = f'"{sys.executable}" -c "import time; time.sleep(30)"'
+        with mock.patch.object(board, "ACTION_TIMEOUT", 1):
+            result = board.run_command(command, self.root)
+
+        self.assertIsNone(result["exitCode"])
+        self.assertIn("Stopped after 1 seconds.", result["output"])
+
+    def test_an_unknown_action_answers_404_with_the_error_shape(self):
+        status, error = self.request("POST", "/api/actions/nope")
+
+        self.assertEqual(status, 404)
+        self.assertEqual(error["error"], "unknown-action")
+        self.assertTrue(error["message"])
+
+    def test_tests_review_and_usage_answer(self):
+        _, tests = self.request("GET", "/api/tests")
+        _, review = self.request("GET", "/api/review")
+        _, usage = self.request("GET", "/api/usage")
+
+        self.assertEqual([item["feature"] for item in tests], ["leagues"])
+        self.assertEqual(tests[0]["plan"]["setup"], ["Start the app"])
+        self.assertEqual(review[0]["entries"][1]["id"], "w2")
+        self.assertEqual(usage["sessions"], 0)
+        self.assertIsNone(usage["first"])
+
+
+class TokenInjectionTests(unittest.TestCase):
+    def test_the_token_goes_before_the_end_of_head(self):
+        original = board.BOARD_FOLDER
+        folder = tempfile.mkdtemp()
+        try:
+            write(folder, "index.html", "<html><head><title>x</title></HEAD><body></body></html>")
+            board.BOARD_FOLDER = folder
+            page = board.board_page("tok")
+        finally:
+            board.BOARD_FOLDER = original
+            shutil.rmtree(folder, ignore_errors=True)
+
+        self.assertIn('<title>x</title><script>window.FLOW_TOKEN="tok"</script></HEAD>', page)
+
+
+class RepoTabIdTests(unittest.TestCase):
+    def test_an_id_a_builtin_or_earlier_tab_has_gets_a_suffix(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(root, ".claude/flow/board/10-tests.md", "# First\n")
+            write(root, ".claude/flow/board/20-tests.html", "<title>Second</title>")
+            write(root, ".claude/flow/board/30-guide.md", "# Third\n")
+            write(root, ".claude/flow/board/notes.md", "# Fourth\n")
+
+            ids = [(tab["id"], tab["file"]) for tab in board.repo_tabs(root)]
+            second = board.repo_tab(root, "tests-3")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+        self.assertEqual(ids, [("tests-2", "10-tests.md"), ("tests-3", "20-tests.html"), ("guide-2", "30-guide.md"),
+                               ("notes", "notes.md")])
+        self.assertEqual((second["title"], second["content"]), ("Second", "/repo-tab/20-tests.html"))
+
+
+class ByteOrderMarkTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.path = os.path.join(self.folder, "manual-tests.json")
+        with open(self.path, "wb") as f:
+            f.write(feature_files.BOM + as_json(TESTS).encode("utf-8"))
+
+    def tearDown(self):
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def test_a_file_with_a_bom_reads(self):
+        self.assertEqual(feature_status.read_json(self.path), TESTS)
+        self.assertEqual(feature_status.open_counts(self.folder)["tests"], 1)
+
+    def test_writing_keeps_the_bom(self):
+        feature_files.complete_test(self.path, "t1", True)
+
+        with open(self.path, "rb") as f:
+            raw = f.read()
+        self.assertTrue(raw.startswith(feature_files.BOM))
+        self.assertFalse(raw[3:].startswith(feature_files.BOM))
+        self.assertEqual(json.loads(raw.decode("utf-8-sig"))["groups"][0]["tests"][0]["completedOn"],
+                         date.today().isoformat())
+
+
+class SessionStatusTests(unittest.TestCase):
+    """The start-of-session status reads the Open line from feature_status.py; its wording must not drift."""
+
+    def run_status(self, root, branch):
+        subprocess.run(["git", "-C", root, "symbolic-ref", "HEAD", f"refs/heads/{branch}"], check=True)
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=root, CLAUDE_CONFIG_DIR=os.path.join(root, "no-config"))
+        result = subprocess.run([shutil.which("bash"), os.path.join(SCRIPTS, "session-status.sh")], env=env, capture_output=True,
+                                text=True, stdin=subprocess.DEVNULL)
+        return result.stdout
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_the_status_prints_the_same_open_line(self):
+        root = make_repo()
+        try:
+            write(root, "docs/features/broken/README.md", README)
+            write(root, "docs/features/broken/progress.md", PROGRESS)
+            write(root, "docs/features/broken/manual-tests.json", "{bad")
+            write(root, "docs/features/broken/wording-review.json", "{bad")
+
+            leagues = self.run_status(root, "feat/leagues")
+            broken = self.run_status(root, "feat/broken")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+        self.assertIn("Branch: feat/leagues\nFeature status, from docs/features/leagues/progress.md:\n"
+                      "**Current phase:** 2, the week runs itself.\n\n", leagues)
+        self.assertIn("\nOpen: 1 review findings unticked; manual tests not complete: t1; "
+                      "wording waiting on the owner: w1; wording answered, not applied yet: w2\n", leagues)
+        self.assertIn("\nOpen: manual-tests.json is not valid JSON; wording-review.json is not valid JSON\n", broken)
+
+    def test_nothing_open_says_so(self):
+        folder = tempfile.mkdtemp()
+        try:
+            self.assertEqual(feature_status.open_counts(folder), {"reviews": 0, "tests": 0, "wording": 0})
+            self.assertEqual(feature_status.open_line(folder), "Open: nothing (reviews, manual tests, wording).")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
