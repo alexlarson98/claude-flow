@@ -51,6 +51,8 @@ BRANCH_COMMITS = 100
 
 BUILTIN_TABS = {"guide": "Guide", "features": "Features", "todo": "To do", "changes": "Changes", "not-started": "Not started"}
 OPTIONAL_TABS = {"tests": "Manual tests", "usage": "Usage"}
+# Ids no tab of a repo may take: `review` was a built-in tab until 0.6.1, and the page sends its links to Features.
+RETIRED_TAB_IDS = {"review"}
 HOOK_SCRIPTS = {
     "session-status.sh": "Prints the branch's feature, its next step and what is open, then logs new sessions.",
     "log_sessions.py": "Logs the session that ended.",
@@ -495,7 +497,7 @@ def repo_tabs(root):
     if not os.path.isdir(folder):
         return []
     tabs = []
-    taken = {*BUILTIN_TABS, *OPTIONAL_TABS}
+    taken = {*BUILTIN_TABS, *OPTIONAL_TABS, *RETIRED_TAB_IDS}
     for name in sorted(os.listdir(folder)):
         stem, extension = os.path.splitext(name)
         tab_format = TAB_FORMATS.get(extension.lower())

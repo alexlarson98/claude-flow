@@ -1149,7 +1149,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     return [
       waiting.length ? h("section", { class: "waiting review-queue" },
         h("h2", null, "Waiting on you (" + waiting.length + ")"),
-        h("p", { class: "block-lead" }, "Answer here or in the terminal; Claude records each answer in the decisions below."),
+        h("p", { class: "block-lead" }, "Answer here or in the terminal; Claude records each answer on the Decisions tab."),
         reviewCards(waiting)) : null,
       findingsSection(feature),
       answered.length ? h("section", { class: "review-queue quiet-group" },
@@ -1249,21 +1249,22 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       return button;
     }));
     strip.addEventListener("keydown", function (event) {
-      var step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (!step) return;
+      var here = sections.indexOf(shown);
+      var targets = { ArrowRight: here + 1, ArrowLeft: here - 1, Home: 0, End: sections.length - 1 };
+      if (!(event.key in targets)) return;
       event.preventDefault();
-      var index = sections.indexOf(shown) + step;
-      var next = sections[(index + sections.length) % sections.length];
-      choosePaneTab(next.id);
-      var button = document.getElementById("pane-tab-" + next.id);
-      if (button) button.focus();
+      var index = (targets[event.key] + sections.length) % sections.length;
+      choosePaneTab(sections[index].id);
     });
     return strip;
   }
 
+  // The strip is drawn again, so the chosen tab takes the focus the old button had.
   function choosePaneTab(id) {
     paneTab = id;
     paintMail(false);
+    var button = document.getElementById("pane-tab-" + id);
+    if (button) button.focus();
   }
 
   function queueOrder(features) {
@@ -1654,7 +1655,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     ];
   }
 
-  // ---------------------------------------------------------------- Review: everything waiting on the owner
+  // ---------------------------------------------------------------- A feature's review: questions and wording cards
 
   var CHOICE_LABELS = {
     keep: "Keep", Keep: "Keep",
@@ -1686,9 +1687,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   function afterAnswer(focusKey) {
     toast("Answer saved");
     announce("Answer saved");
-    return Promise.all([api("/api/features"), loadReview()]).then(function (results) {
-      cache.features = results[0];
-      cache.review = results[1];
+    return loadFeatures().then(function (features) {
+      cache.features = features;
       drawTabs();
       if (currentTab === "features") paintMail(true);
       focusAfterSave(focusKey);
@@ -2139,10 +2139,17 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     });
   }
 
+  // Before 0.6.1 review had a tab of its own; a bookmark to it opens Features, where each feature's review is now.
+  var RETIRED_REVIEW_TAB = "review";
+
   // The address holds the tab and, on Features, the open feature: #features/leagues.
   function route() {
     var parts = location.hash.replace(/^#/, "").split("/");
     var tabId = decodeURIComponent(parts[0] || "") || "features";
+    if (tabId === RETIRED_REVIEW_TAB) {
+      history.replaceState(null, "", "#features");
+      tabId = "features";
+    }
     show(tabId, parts[1] ? decodeURIComponent(parts[1]) : null);
   }
 
