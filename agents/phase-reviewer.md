@@ -34,3 +34,7 @@ Report only problems you can trace through the code, worst first: at most 10 bre
 tests, then at most 5 for structure. For each, give the kind (Breaking change, Missing test or Structure), a
 `file:line`, the fix, and what goes wrong and when. For structure, that is what gets harder to change. Leave
 out style. If you find nothing, say so and list what you checked.
+
+Write each finding so someone who doesn't know the code follows it: what goes wrong, for whom, and when, in
+everyday words, before the code names. If `.claude/flow/words.md` exists, use its words, and never one from its
+**Not** column. No made-up labels.

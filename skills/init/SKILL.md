@@ -60,6 +60,7 @@ Set out each file and what it will hold, then wait for a yes.
 | `.claude/flow/project.md` | `templates/project.md`, filled in: the quiet commands, the risks found, the extra steps (how database changes are applied, where manual tests run, where how-to docs live) | Add what is missing |
 | `docs/system.md` | `templates/system.md`, with the parts and areas found | Leave it, and add a **Where to look** table if it has none |
 | `docs/backlog.md`, `docs/todo.md` | `templates/backlog.md`, `templates/todo.md` | Leave them |
+| `.claude/flow/words.md` | `templates/words.md`, with a row for each word the user has used for a part of the repo that the code or docs name differently | Add the rows it lacks |
 | `.claude/settings.json` | Merge `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "250000" }` and `"attribution": { "commit": "", "pr": "" }`, so no commit or pull request credits Claude. If `extraKnownMarketplaces` has the plugin's marketplace, set `"autoUpdate": true` on it, so every repo picks up new versions | Keep every other key. If a value is already set, ask before changing it |
 | `.gitignore`, `.gitattributes` | The lines in **Git** below | Add only the lines it lacks, under a `# flow` comment |
 | `scripts/test`, `scripts/build` | Only if the user wants them: see step 3 | Leave them |
@@ -109,6 +110,8 @@ Put the commands, quiet or not, in project.md's **Commands**.
 ## 4. Finish
 
 - Say what was written, and what was left for the user to fill in.
+- Say what `.claude/flow/words.md` is for: when Claude's word for something isn't theirs, they say so, and
+  Claude adds a row and uses their word from then on.
 - Suggest `/flow:board` to see every skill, agent and hook, and ask whether the repo has its own tool for
   manual tests. If not, write `.claude/flow/board/board.json` turning on `tests`.
 - Ask what the manual tests' buttons will be, and fill in project.md's **Buttons**:
