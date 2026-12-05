@@ -6,6 +6,8 @@ A file holds counts and names only: never what was said, never a path outside th
     python log_sessions.py --hook end     SessionEnd: log the session that ended
     python log_sessions.py --all          also log sessions whose last branch is not the current one (a backfill)
     python log_sessions.py --report-last  print the last session's size
+    python log_sessions.py --all --refresh  log every session again, such as after a new field. This rewrites
+                                          other branches' files too; a merge conflict there heals on the next run
 
 Only the functions under "Claude Code's records" know the record format. When an update changes it, fix
 them and rerun with --all.
@@ -16,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -137,11 +140,103 @@ def tokens_of(usage):
 def result_size(content):
     if isinstance(content, str):
         return len(content)
-    size = 0
-    for block in content or []:
-        size += len(block.get("text") or "")
-        size += len((block.get("source") or {}).get("data") or "")
-    return size
+    return sum(len(block.get("text") or "") for block in content or [])
+
+
+def image_size(block):
+    return len((block.get("source") or {}).get("data") or "")
+
+
+def image_blocks(content):
+    if isinstance(content, str):
+        return []
+    return [block for block in content or [] if block.get("type") == "image"]
+
+
+# Commands that print a file, and the options of each that take a value.
+SHELL_READERS = {
+    "cat": set(),
+    "head": {"-n", "-c"},
+    "tail": {"-n", "-c"},
+    "sed": {"-e", "-f"},
+    "get-content": {"-path", "-totalcount", "-tail", "-head", "-encoding", "-first", "-last"},
+    "gc": {"-path", "-totalcount", "-tail", "-head", "-encoding", "-first", "-last"},
+}
+COMMAND_BREAKS = {";", "&&", "||", "|", "&", "(", ")", "\n"}
+
+
+def windows_path(path):
+    """Git Bash names drive C as /c."""
+    match = re.match(r"^/([a-zA-Z])/(.*)$", path)
+    return f"{match.group(1)}:/{match.group(2)}" if match else path
+
+
+def split_commands(command):
+    """The words of each simple command, stopping at a heredoc: its body is text, not commands."""
+    lines = []
+    for line in command.splitlines():
+        lines.append(line)
+        if "<<" in line:
+            break
+    text = " ; ".join(lines).replace("\\", "/")
+    try:
+        lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
+        lexer.whitespace_split = True
+        words = list(lexer)
+    except ValueError:
+        return []  # unbalanced quotes: not worth guessing
+
+    commands = [[]]
+    for word in words:
+        if word in COMMAND_BREAKS:
+            commands.append([])
+        else:
+            commands[-1].append(word)
+    return [words for words in commands if words]
+
+
+def files_named(words):
+    """The files a reader command names. sed's first plain word is its script, unless -e or -f gave one."""
+    reader = words[0].lower()
+    takes_value = SHELL_READERS[reader]
+    script_given = reader != "sed"
+    files = []
+    skip_next = False
+    for word in words[1:]:
+        if skip_next:
+            skip_next = False
+            continue
+        if ">" in word or "<" in word:
+            break  # a redirection
+        if word.startswith("-"):
+            if reader == "sed" and word.startswith("-i"):
+                return []  # editing in place, not reading
+            if reader == "sed" and word in ("-e", "-f"):
+                script_given = True
+            skip_next = word.lower() in takes_value
+            continue
+        if not script_given:
+            script_given = True
+            continue
+        files.append(word)
+    return files
+
+
+def shell_reads(command, folder):
+    """The files a shell command prints with cat, head, tail, sed or Get-Content, as full paths. Anything
+    cleverer, such as a glob or a path in a variable, isn't counted."""
+    paths = []
+    for words in split_commands(command):
+        if words[0] == "cd" and len(words) == 2:
+            folder = os.path.join(folder or "", windows_path(words[1]))
+            continue
+        if words[0].lower() not in SHELL_READERS:
+            continue
+        for name in files_named(words):
+            if any(character in name for character in "*?$`"):
+                continue
+            paths.append(os.path.join(folder or "", windows_path(name)))
+    return paths
 
 
 def repo_relative(path, root):
@@ -196,8 +291,10 @@ def parse_session(path):
     agent_calls = Counter()
     tool_by_call = {}
     path_by_call = {}
+    shell_paths_by_call = {}
     output_by_tool = defaultdict(lambda: {"calls": 0, "chars": 0})
     read_results = []
+    images = {"count": 0, "chars": 0}
 
     for record in read_records(path):
         kind = record.get("type")
@@ -228,12 +325,18 @@ def parse_session(path):
                     agent_calls[tool_input.get("subagent_type") or "general-purpose"] += 1
                 if name == "Read":
                     path_by_call[block.get("id")] = tool_input.get("file_path")
+                if name in ("Bash", "PowerShell"):
+                    folder = record.get("cwd") or cwd
+                    shell_paths_by_call[block.get("id")] = shell_reads(tool_input.get("command") or "", folder)
 
         if kind == "user":
             content = (record.get("message") or {}).get("content")
             if isinstance(content, str):
                 content = [{"type": "text", "text": content}]
             for block in content or []:
+                if block.get("type") == "image":
+                    images["count"] += 1
+                    images["chars"] += image_size(block)
                 if block.get("type") == "text":
                     for command in re.findall(r"<command-name>/?([\w:.-]+)</command-name>", block.get("text") or ""):
                         skills[command] += 1
@@ -246,6 +349,13 @@ def parse_session(path):
                 output_by_tool[name]["chars"] += size
                 if call in path_by_call:
                     read_results.append((path_by_call[call], size))
+                # One command can print several files; its output is shared between them evenly.
+                shell_paths = shell_paths_by_call.get(call) or []
+                for shell_path in shell_paths:
+                    read_results.append((shell_path, size // len(shell_paths)))
+                for image in image_blocks(block.get("content")):
+                    images["count"] += 1
+                    images["chars"] += image_size(image)
 
     root = worktree_root(cwd) if cwd else None
     reads = defaultdict(lambda: {"reads": 0, "chars": 0})
@@ -273,6 +383,7 @@ def parse_session(path):
         "outputByTool": dict(sorted(output_by_tool.items(), key=lambda item: -item[1]["chars"])),
         "filesRead": dict(sorted(reads.items(), key=lambda item: -item[1]["chars"])),
         "readsOutsideRepo": reads_outside_repo,
+        "imagesRead": images if images["count"] else None,
     }
     return {key: value for key, value in session.items() if value is not None}
 
@@ -362,9 +473,30 @@ def write_entry(root, entry):
     os.replace(temporary, path)
 
 
+def parse_time(timestamp):
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+
+
 def local_date(timestamp):
-    moment = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-    return moment.astimezone().strftime("%Y-%m-%d")
+    return parse_time(timestamp).astimezone().strftime("%Y-%m-%d")
+
+
+def total_tokens(entry):
+    return sum(entry.get("tokens", {}).values())
+
+
+def compactions_of(entry):
+    return len(entry.get("compactions", []))
+
+
+def finished_sessions(root):
+    """Every logged session that has ended, oldest first. A session still running has only its start noted."""
+    folder = os.path.join(root, LOG_DIR)
+    if not os.path.isdir(folder):
+        return []
+    entries = [read_entry(os.path.join(folder, name)) for name in os.listdir(folder) if name.endswith(".json")]
+    finished = [entry for entry in entries if entry.get("end") and "requests" in entry]
+    return sorted(finished, key=lambda entry: entry["end"])
 
 
 # Noted when the session starts, so later runs keep them rather than read the files as they are by then.
@@ -391,11 +523,11 @@ def note_start(root, session_id, branch):
     write_entry(root, entry)
 
 
-def log_new_sessions(root, branch, every_branch):
+def log_new_sessions(root, branch, every_branch, refresh=False):
     for session_id, session_path in session_files(root):
         size = records_size(session_path)
         existing = read_entry(log_path_for(root, session_id))
-        if existing.get("recordsBytes") == size:
+        if existing.get("recordsBytes") == size and not refresh:
             continue
         # Each branch logs its own sessions, so two branches never write the same file.
         if not every_branch and last_branch(session_path) not in (None, branch):
@@ -404,16 +536,12 @@ def log_new_sessions(root, branch, every_branch):
 
 
 def report_last(root, current_session):
-    folder = os.path.join(root, LOG_DIR)
-    if not os.path.isdir(folder):
-        return
-    entries = [read_entry(os.path.join(folder, name)) for name in os.listdir(folder) if name.endswith(".json")]
-    finished = [e for e in entries if e.get("end") and "requests" in e and e.get("session") != current_session]
+    finished = [entry for entry in finished_sessions(root) if entry.get("session") != current_session]
     if not finished:
         return
-    last = max(finished, key=lambda e: e["end"])
-    tokens = sum(last.get("tokens", {}).values())
-    compactions = len(last.get("compactions", []))
+    last = finished[-1]
+    tokens = total_tokens(last)
+    compactions = compactions_of(last)
     print(f"Last session ({local_date(last['end'])}, {last.get('branch')}): {last['requests']} requests, "
           f"context peaked at {last['peakContext'] // 1000}k, {compactions} compactions, "
           f"{tokens / 1e6:.1f}M tokens.")
@@ -451,6 +579,7 @@ def main():
     parser.add_argument("--hook", choices=["start", "end"])
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--report-last", action="store_true")
+    parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
 
     root = find_repo_root()
@@ -466,7 +595,7 @@ def main():
 
     if args.hook == "start" and session_id:
         note_start(root, session_id, branch)
-    log_new_sessions(root, branch, args.all)
+    log_new_sessions(root, branch, args.all, args.refresh)
     if args.hook == "start" or args.report_last:
         report_last(root, session_id)
 

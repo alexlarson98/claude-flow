@@ -94,6 +94,93 @@ class LogSessionsTests(unittest.TestCase):
         self.assertEqual(session["requests"], 1)
         self.assertEqual(session["tokens"]["cacheRead"], 100)
 
+    def test_images_counted_without_their_data(self):
+        image = {"type": "image", "source": {"type": "base64", "data": "QUJD" * 10}}
+        shot = {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "a", "content": [image, {"type": "text", "text": SECRET}]}]}}
+        path = self.write_session("s1", [assistant("r1", "feat/a"), shot, shot])
+
+        session = log_sessions.parse_session(path)
+
+        self.assertEqual(session["imagesRead"], {"count": 2, "chars": 80})
+        self.assertNotIn("QUJD", json.dumps(session))
+
+    def test_pasted_image_counted(self):
+        pasted = {"type": "user", "message": {"content": [
+            {"type": "image", "source": {"type": "base64", "data": "QUJD"}}, {"type": "text", "text": SECRET}]}}
+        path = self.write_session("s1", [assistant("r1", "feat/a"), pasted])
+
+        self.assertEqual(log_sessions.parse_session(path)["imagesRead"], {"count": 1, "chars": 4})
+
+    def test_image_read_in_repo_counts_as_an_image_not_as_characters(self):
+        screenshot = os.path.join(self.repo, "shot.png")
+        read = [{"type": "tool_use", "id": "a", "name": "Read", "input": {"file_path": screenshot}}]
+        image = {"type": "image", "source": {"type": "base64", "data": "QUJD" * 10}}
+        result = {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "a", "content": [image]}]}}
+        path = self.write_session("s1", [assistant("r1", "feat/a", read, cwd=self.repo), result])
+
+        session = log_sessions.parse_session(path)
+
+        self.assertEqual(session["filesRead"]["shot.png"], {"reads": 1, "chars": 0})
+        self.assertEqual(session["outputByTool"]["Read"]["chars"], 0)
+        self.assertEqual(session["imagesRead"]["count"], 1)
+
+    def test_no_images_leaves_the_field_out(self):
+        path = self.write_session("s1", [assistant("r1", "feat/a")])
+
+        self.assertNotIn("imagesRead", log_sessions.parse_session(path))
+
+    def test_refresh_logs_an_unchanged_session_again(self):
+        self.write_session("aaaaaaaa-mine", [assistant("r1", "feat/a")])
+        log_sessions.log_new_sessions(self.repo, "feat/a", every_branch=False)
+        logged = os.path.join(self.repo, log_sessions.LOG_DIR, self.logged()[0])
+        with open(logged) as f:
+            entry = json.load(f)
+        entry["framework"] = "abcd1234"
+        entry["requests"] = 99
+        with open(logged, "w") as f:
+            json.dump(entry, f)
+
+        log_sessions.log_new_sessions(self.repo, "feat/a", every_branch=False, refresh=True)
+
+        with open(logged) as f:
+            entry = json.load(f)
+        self.assertEqual(entry["requests"], 1)
+        self.assertEqual(entry["framework"], "abcd1234")
+
+    def test_shell_reads_counted_with_output_shared(self):
+        command = f"cd {self.repo} && sed -n 1,20p docs/a.md && head -n 5 docs/b.md 2>/dev/null | grep x"
+        shell = [{"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": command}}]
+        path = self.write_session("s1", [assistant("r1", "feat/a", shell, cwd=self.repo), tool_result("a", "x" * 10)])
+
+        reads = log_sessions.parse_session(path)["filesRead"]
+
+        self.assertEqual(reads, {"docs/a.md": {"reads": 1, "chars": 5}, "docs/b.md": {"reads": 1, "chars": 5}})
+
+    def test_shell_commands_that_only_look_like_reads_not_counted(self):
+        commands = [
+            "sed -i 's/a/b/' docs/a.md",
+            "cat docs/*.md; cat $FILE",
+            "grep -n x docs/a.md",
+            "python - <<'EOF'\ncat docs/a.md\nEOF",
+            "cat 'unbalanced",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(log_sessions.shell_reads(command, self.repo), [])
+
+    def test_shell_read_of_git_bash_path(self):
+        self.assertEqual(log_sessions.shell_reads("head -40 /c/repo/docs/a.md", "D:/elsewhere"),
+                         [os.path.join("D:/elsewhere", "c:/repo/docs/a.md")])
+
+    def test_refresh_still_skips_other_branch_sessions(self):
+        self.write_session("bbbbbbbb-other", [assistant("r1", "feat/b")])
+
+        log_sessions.log_new_sessions(self.repo, "feat/a", every_branch=False, refresh=True)
+
+        self.assertEqual(self.logged(), [])
+
     def test_other_branch_session_not_written(self):
         self.write_session("aaaaaaaa-mine", [assistant("r1", "feat/a")])
         self.write_session("bbbbbbbb-other", [assistant("r1", "feat/b")])
