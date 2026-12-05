@@ -3,12 +3,14 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+sys.path.insert(0, SCRIPTS)
 import log_sessions  # noqa: E402
 
 SECRET = "SAID-IN-THE-SESSION"
@@ -202,8 +204,94 @@ class LogSessionsTests(unittest.TestCase):
         with open(broken) as f:
             self.assertEqual(json.load(f)["requests"], 1)
 
+    def write_repo_file(self, relative, text):
+        path = os.path.join(self.repo, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_framework_version_follows_the_plugin_version(self):
+        self.write_repo_file("CLAUDE.md", "rules")
+        manifest = os.path.join(self.temp.name, "plugin.json")
+        original = log_sessions.PLUGIN_MANIFEST
+        try:
+            log_sessions.PLUGIN_MANIFEST = manifest
+            with open(manifest, "w") as f:
+                json.dump({"version": "1.0.0"}, f)
+            before = log_sessions.framework_version(self.repo)
+            with open(manifest, "w") as f:
+                json.dump({"version": "1.1.0"}, f)
+            after = log_sessions.framework_version(self.repo)
+        finally:
+            log_sessions.PLUGIN_MANIFEST = original
+        self.assertNotEqual(before, after)
+
+    def test_framework_version_follows_repo_files_and_listed_paths(self):
+        self.write_repo_file("CLAUDE.md", "rules")
+        self.write_repo_file("scripts/test", "one")
+        first = log_sessions.framework_version(self.repo)
+
+        self.write_repo_file("scripts/test", "two")
+        self.assertEqual(log_sessions.framework_version(self.repo), first)
+
+        self.write_repo_file(".claude/flow/framework-paths", "# counted too\nscripts/test\n")
+        listed = log_sessions.framework_version(self.repo)
+        self.assertNotEqual(listed, first)
+
+        self.write_repo_file("scripts/test", "three")
+        self.assertNotEqual(log_sessions.framework_version(self.repo), listed)
+
+    def run_session_status(self):
+        script = os.path.join(SCRIPTS, "session-status.sh")
+        environment = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo)
+        return subprocess.run([shutil.which("bash"), script], cwd=self.repo, env=environment,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_suggests_init_in_a_repo_not_set_up(self):
+        run = self.run_session_status()
+
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        self.assertIn("/flow:init", run.stdout)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_is_silent_in_a_set_up_repo_without_features(self):
+        self.write_repo_file(".claude/flow/project.md", "# Project")
+
+        run = self.run_session_status()
+
+        self.assertEqual((run.returncode, run.stdout, run.stderr), (0, "", ""))
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_prints_the_branch_feature(self):
+        subprocess.run(["git", "checkout", "-q", "-b", "fix/thing"], cwd=self.repo, check=True)
+        self.write_repo_file("docs/features/thing/progress.md", "**Current phase:** 2\nNext: build it\n")
+        run = self.run_session_status()
+        self.assertIn("Branch: fix/thing", run.stdout)
+        self.assertIn("Current phase:** 2", run.stdout)
+        self.assertIn("Open: nothing", run.stdout)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_lists_features_when_the_branch_has_none(self):
+        subprocess.run(["git", "checkout", "-q", "-b", "fix/other"], cwd=self.repo, check=True)
+        self.write_repo_file("docs/features/thing/progress.md", "**Current phase:** 2\n")
+
+        run = self.run_session_status()
+
+        self.assertIn("No feature folder matches this branch. Features: thing", run.stdout)
+
+    def test_framework_version_flag_prints_the_hash(self):
+        self.write_repo_file("CLAUDE.md", "rules")
+        script = os.path.join(SCRIPTS, "log_sessions.py")
+        environment = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo)
+
+        run = subprocess.run([sys.executable, script, "--framework-version"], cwd=self.repo, env=environment,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+
+        self.assertEqual(run.stdout.strip(), log_sessions.framework_version(self.repo))
+
     def test_run_by_hand_with_stdin_left_open_still_finishes(self):
-        script = os.path.join(os.path.dirname(__file__), "..", "scripts", "log_sessions.py")
+        script = os.path.join(SCRIPTS, "log_sessions.py")
         run = subprocess.Popen([sys.executable, script, "--hook", "start"], cwd=self.repo,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:

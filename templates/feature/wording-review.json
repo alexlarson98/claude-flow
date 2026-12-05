@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "1",
+      "screen": "<Screen>",
+      "place": "<Where on it>",
+      "current": "<The text in the code now>",
+      "suggestion": "Optional.",
+      "notes": "Optional.",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "setup": [
+    "What to start first, and where to run the commands from."
+  ],
+  "groups": [
+    {
+      "title": "Phase 1: <name>",
+      "tests": [
+        {
+          "id": "A1",
+          "title": "What it checks",
+          "why": "Optional.",
+          "steps": [
+            "Exactly what to do, one action each. Commands go between `backticks`."
+          ],
+          "expect": "Exactly what to see.",
+          "buttons": []
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "What can't be tested yet, and what a problem usually means."
+  ]
+}

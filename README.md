@@ -1,0 +1,182 @@
+# flow
+
+A Claude Code plugin for planning and building features across sessions, and for measuring what each
+session costs.
+
+## What it is
+
+Each feature gets a folder of plain files under `docs/features/<name>/`, so work can stop in one session and
+pick up in the next without losing its place. Every phase goes through the same five steps, with an agent that
+scouts the code before the design and one that reviews it after the build. Each session is logged as counts,
+and `/flow:ai-tune` reads that log to propose cheaper ways of working.
+
+| Part | Does | Runs |
+|---|---|---|
+| `/flow:init` | Sets a repo up: CLAUDE.md, `.claude/flow/project.md`, `docs/system.md`, backlog, todo, settings, quiet test scripts | Once per repo, when you ask |
+| `/flow:feature` | Plans a feature with you, then builds it one phase per session | When you start or resume a feature |
+| `/flow:ai-tune` | Reads the usage report and proposes changes to CLAUDE.md, skills, agents or hooks, each with its evidence | When you ask |
+| `flow:code-scout` | Finds the code a change should reuse and everything it could reach. Read-only | Before each phase is designed |
+| `flow:phase-reviewer` | Looks for breaking changes, missing tests and code in the wrong shape. Read-only | After each phase is built, and after a small change to a risk |
+| SessionStart hook | Prints the branch's feature, its next step and its **Open** line; logs new sessions; reports the last one's size; suggests `/flow:init` if the repo isn't set up | Every session start |
+| SessionEnd hook | Logs the session that ended | Every session end |
+| `scripts/summarise.py` | Turns the log into a short report | Run by `/flow:ai-tune` |
+
+The hooks need `bash` and `python` (or `python3`) on the PATH. On Windows, `bash` is Git Bash.
+
+## Install
+
+The repo is private, so the machine needs git access to GitHub, for example through `gh auth login`.
+
+For yourself, inside Claude Code:
+
+```
+/plugin marketplace add alexlarson98/claude-flow
+/plugin install flow@claude-flow
+```
+
+For a project, so teammates are prompted to install it when they open the repo:
+
+```
+claude plugin marketplace add alexlarson98/claude-flow --scope project
+claude plugin install flow@claude-flow --scope project
+```
+
+This writes `extraKnownMarketplaces` and `enabledPlugins` into the repo's `.claude/settings.json`. Commit it.
+
+To update, run `claude plugin marketplace update claude-flow`, or use the `/plugin` screen. The version is in
+`.claude-plugin/plugin.json`.
+
+## Set a repo up
+
+Run `/flow:init`, in a new repo or an existing one. A plugin's own CLAUDE.md isn't loaded, so the standing
+rules have to live in the repo's files, and this is what writes them. It reads what is there, shows each file
+before writing it, and waits for your yes. It merges into files that exist and never overwrites them.
+
+| File | Holds |
+|---|---|
+| `CLAUDE.md` | **Where to look**, how work gets done, code style, comments. An existing one gets only the sections and rows it lacks |
+| `.claude/flow/project.md` | This repo's commands, risks and extra steps (below) |
+| `docs/system.md` | The repo's parts and where their code lives |
+| `docs/backlog.md`, `docs/todo.md` | Epics and their order; work put off until later |
+| `.claude/settings.json` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` at 250000, and empty commit and PR attribution |
+| `scripts/test`, `scripts/build` | Only if you want them: quiet scripts that print the failures, the totals and the log's path |
+
+Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
+
+## Working with it
+
+Run `/flow:feature`, naming the feature or not. With none named it picks the one that matches the branch:
+the part of the branch name after the slash, so `feat/leagues` is `docs/features/leagues/`.
+
+A feature is planned first: goals, design, rules and phases in its README, with each decision you settle
+logged with its reason. The plan ends with a "Built to last" review: what would force a rewrite later, and the
+known limits. Then each phase, one per session, goes through five steps:
+
+| Step | What happens |
+|---|---|
+| Designed | `flow:code-scout` reports what to reuse and what is affected; the design is set out and waits for your yes |
+| Built | Code and tests on a `feat/<name>` branch. Wording goes to `wording-review.json`. Nothing is committed |
+| Reviewed | `flow:phase-reviewer` runs; its checked findings go to `reviews.md`, get fixed and ticked |
+| Tested by hand | Manual tests go to `manual-tests.json`, each saying exactly what to do and what to see |
+| Shipped | The **Open** line says nothing, the suites pass, logs move to `history.md`, you're offered a commit |
+
+Nothing is built, migrated or committed without your yes, and a yes to the plan isn't a yes to a phase.
+
+| File in `docs/features/<name>/` | Holds |
+|---|---|
+| `README.md` | The plan: goals, design, rules, phases as checkboxes |
+| `progress.md` | Current phase, the next step, and a dated log. The entry point |
+| `history.md` | The log of finished phases |
+| `reviews.md` | `flow:phase-reviewer`'s findings, as checkboxes |
+| `decisions.md` | Dated decisions, newest first, each with its reason |
+| `references/` | Outside facts the feature relies on, with source and whether checked |
+| `manual-tests.json` | The manual tests |
+| `wording-review.json` | Wording waiting on you |
+
+The **Open** line lists unticked review findings, manual tests with no `completedOn`, and wording that is
+unanswered or answered but not applied.
+
+A bug fix or wording change needs no folder. If it touches a risk in project.md, `flow:phase-reviewer` runs
+on it too.
+
+## `.claude/flow/project.md`
+
+What only fits this repo. The skill and both agents read it.
+
+| Section | Holds |
+|---|---|
+| **Commands** | How to build and test, ideally the quiet scripts, how to run one suite, and the shell you type commands in |
+| **Risks** | What a change can reach (routes, screens, jobs, stored data), and each area where going wrong is costly. The agents check these; a small change touching one gets a review |
+| **Extra steps** | Anything the generic steps don't cover: how database changes are applied, where manual tests run, where how-to docs live |
+
+```markdown
+## Commands
+
+| Does | Run |
+|---|---|
+| Build | `bash scripts/build`, or `bash scripts/build api` for one |
+| Test | `bash scripts/test`, or `bash scripts/test web` for one |
+
+## Risks
+
+- **Money:** a stake or payout lost, doubled or sent to the wrong wallet, including on retries.
+- **The database:** a migration that loses data, or that the live code can't run against before the deploy.
+
+## Extra steps
+
+- **Migrations:** generate, check the order of the steps against existing data, then run `/migrate`.
+```
+
+## Measuring and tuning
+
+| What | Where |
+|---|---|
+| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Commit it |
+| The last session's size | Printed at each start, with a warning past 450 requests or any compaction: keep to one phase per session |
+| The report | `python scripts/summarise.py`, run by `/flow:ai-tune`, which never reads the raw log |
+| Tuning history | `docs/ai-usage/tuning.md`: each change made, its framework version, and later whether it helped |
+
+`/flow:ai-tune` proposes; you decide. Each proposal names the file, the evidence, the number it should move,
+and whether it belongs in the plugin or this repo. It judges changes per request and per phase, not per
+session.
+
+Each session logs a **framework version**: a short hash of the plugin's version and the repo's `CLAUDE.md`,
+`.claude/settings.json`, `.claude/skills`, `.claude/agents` and `.claude/flow`. Add other paths that shape a
+session, one per line, to `.claude/flow/framework-paths`.
+
+`python scripts/log_sessions.py --all` backfills sessions from other branches; `--all --refresh` logs every
+session again after a new field.
+
+## Optional: a project board
+
+The feature files have fixed shapes, so a board can read them: phases and percentages from the README,
+**Next step** from `progress.md`, findings from `reviews.md`, tests and wording from the JSON files, the order
+from `backlog.md` and deferred work from `todo.md`. The formats are in
+[skills/feature/formats.md](skills/feature/formats.md). Add to them, never reshape them.
+
+The board itself is not shipped. Without one, the JSON files are edited by hand.
+
+## Known limits
+
+- Claude Code's records are local to the machine. Sessions on another machine or in the cloud aren't logged
+  unless the hook runs there.
+- SessionEnd hooks have a short time budget. A session not logged at its end is logged at the next start.
+- Token counts are a cost signal, not a bill: they don't price each kind of token.
+- `filesRead` counts the Read tool and simple shell reads. A glob, a path in a variable or a read inside a
+  script isn't counted.
+- Only the functions under "Claude Code's records" in `log_sessions.py` know the record format. If Claude Code
+  changes it, fix them and rerun with `--all --refresh`.
+- Few sessions make a small sample: early findings are hints.
+
+## Developing the kit
+
+From the repo root:
+
+| Does | Run |
+|---|---|
+| Tests | `python -m unittest discover -s tests` |
+| Check the manifests | `claude plugin validate .` |
+| Try it in another repo without installing | `claude --plugin-dir <path to this repo>` |
+
+Bump `version` in `.claude-plugin/plugin.json` with every change, however small: installs only update on a
+new version, and the framework version only changes with it.

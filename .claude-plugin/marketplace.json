@@ -1,0 +1,14 @@
+{
+  "name": "claude-flow",
+  "owner": {
+    "name": "Alex Larson"
+  },
+  "description": "The flow plugin: plan and build features across sessions, and measure what each session costs.",
+  "plugins": [
+    {
+      "name": "flow",
+      "source": "./",
+      "description": "Plan and build features across sessions, and measure what each session costs."
+    }
+  ]
+}

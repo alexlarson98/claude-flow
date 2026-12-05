@@ -1,0 +1,62 @@
+# Project Conventions
+
+## Where to look
+
+Read a doc when its row applies, and only the part you need.
+
+| Doc | Read it when |
+|---|---|
+| [docs/system.md](docs/system.md) | You need to find the code for an area, or see what a change could affect |
+| [.claude/flow/project.md](.claude/flow/project.md) | You are building, testing, or changing something risky |
+| `docs/features/<name>/progress.md` | You are working on that feature. Start here |
+| `docs/features/<name>/README.md` | You need a feature's rules. Read the section for the current phase |
+| `docs/features/<name>/decisions.md` | You are about to question or change something already settled |
+| [docs/backlog.md](docs/backlog.md) | You are starting a new feature. Read its epic |
+| [docs/todo.md](docs/todo.md) | You are checking whether something was put off, or putting something off |
+
+## How work gets done
+
+- Features go through `/flow:feature`, so every session follows the same steps.
+- When a session opens without a task, say where the branch's feature stands and what its next step is.
+- Run the `flow:code-scout` and `flow:phase-reviewer` agents at the steps that name them, without being asked
+  each time. After a small change to anything `.claude/flow/project.md` lists under **Risks**, run
+  `flow:phase-reviewer` too.
+- **Keep the context small.** Search before opening a file, read only the lines you need, and don't read a
+  file again unless it has changed. Build and test with the quiet commands in `.claude/flow/project.md`,
+  which print only the failures and the totals.
+
+## Code style
+
+Readability and efficiency come first. Line count loses to both.
+
+- **Readability over brevity.** Never collapse logic into fewer lines when it makes it harder to follow.
+  Write a branch as a branch, not a ternary picking which object to mutate. Pull arithmetic out of call
+  arguments and name it. Break up a chain that groups, flattens and projects in one breath.
+- **Name things well.** Good names beat comments.
+- **Match the surrounding code.** Follow the idioms already in the file.
+
+## Comments
+
+Comment only where the code is genuinely confusing without it — a non-obvious constraint, a workaround, a
+reason you cannot read from the code. Never restate the next line. Never talk to the reviewer.
+
+**Keep them proportionate.** A comment is measured against the code it explains: one or two lines is the
+norm. If it needs a paragraph, the code probably needs the work instead.
+
+## Deferred work
+
+`docs/todo.md` tracks what has been put off until later. When something gets deferred, add it there. When an
+item is done, tick it.
+
+`docs/backlog.md` holds the product epics and strategy. Check a feature's epic before starting it.
+
+## Feature docs
+
+Every feature large enough to span sessions gets a folder, `docs/features/<feature-name>/`, laid out as
+`/flow:feature` describes: `README.md` (the plan and its phases), `progress.md` (the entry point),
+`history.md`, `reviews.md`, `decisions.md`, `references/`, `manual-tests.json` and `wording-review.json`.
+
+- Before working on a feature, read its `progress.md`, then only what the next step needs.
+- Update `progress.md` at the end of every session that moves the feature, and add to `decisions.md`
+  whenever the owner settles something.
+- Link the feature from its epic in `docs/backlog.md`.

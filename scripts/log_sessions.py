@@ -1,4 +1,4 @@
-"""Writes one file per Claude Code session of this repo to docs/ai-usage/sessions/.
+"""Writes one file per Claude Code session of the repo to docs/ai-usage/sessions/.
 
 A file holds counts and names only: never what was said, never a path outside the repo.
 
@@ -6,6 +6,7 @@ A file holds counts and names only: never what was said, never a path outside th
     python log_sessions.py --hook end     SessionEnd: log the session that ended
     python log_sessions.py --all          also log sessions whose last branch is not the current one (a backfill)
     python log_sessions.py --report-last  print the last session's size
+    python log_sessions.py --framework-version  print the version the next session will log
     python log_sessions.py --all --refresh  log every session again, such as after a new field. This rewrites
                                           other branches' files too; a merge conflict there heals on the next run
 
@@ -32,18 +33,17 @@ LOG_DIR = os.path.join("docs", "ai-usage", "sessions")
 REQUEST_LIMIT = 450
 COMPACTION_LIMIT = 0
 
+# The repo's own files that shape a session. The plugin itself counts by its version, since it lives outside
+# the repo. A repo can add paths, one per line, in .claude/flow/framework-paths.
 FRAMEWORK_PATHS = [
     "CLAUDE.md",
-    "web/CLAUDE.md",
     ".claude/settings.json",
     ".claude/skills",
     ".claude/agents",
-    "claude-flow",
-    "scripts/session-status.sh",
-    "scripts/test",
-    "scripts/build",
-    "scripts/quiet-output.sh",
+    ".claude/flow",
 ]
+EXTRA_FRAMEWORK_PATHS = os.path.join(".claude", "flow", "framework-paths")
+PLUGIN_MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude-plugin", "plugin.json")
 
 
 # --- The repo ---------------------------------------------------------------------------------------------
@@ -68,8 +68,9 @@ def find_repo_root():
 
 
 def framework_version(root):
-    """A short hash of the framework's own files, so sessions before and after a change can be compared."""
-    digest = hashlib.sha1()
+    """A short hash of the plugin's version and the repo's framework files, so sessions before and after a
+    change can be compared."""
+    digest = hashlib.sha1(plugin_version().encode() + b"\0")
     for path in sorted(framework_files(root)):
         with open(os.path.join(root, path), "rb") as f:
             content = f.read().replace(b"\r\n", b"\n")
@@ -77,8 +78,25 @@ def framework_version(root):
     return digest.hexdigest()[:8]
 
 
+def plugin_version():
+    try:
+        with open(PLUGIN_MANIFEST, encoding="utf-8") as f:
+            return json.load(f).get("version", "")
+    except (OSError, ValueError):
+        return ""
+
+
+def framework_paths(root):
+    extra = os.path.join(root, EXTRA_FRAMEWORK_PATHS)
+    if not os.path.isfile(extra):
+        return FRAMEWORK_PATHS
+    with open(extra, encoding="utf-8") as f:
+        added = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    return FRAMEWORK_PATHS + added
+
+
 def framework_files(root):
-    for entry in FRAMEWORK_PATHS:
+    for entry in framework_paths(root):
         full = os.path.join(root, entry)
         if os.path.isfile(full):
             yield entry
@@ -580,9 +598,13 @@ def main():
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--report-last", action="store_true")
     parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--framework-version", action="store_true")
     args = parser.parse_args()
 
     root = find_repo_root()
+    if args.framework_version:
+        print(framework_version(root))
+        return
     branch = git(root, "branch", "--show-current")
     hook = read_hook_input() if args.hook else {}
     session_id = hook.get("session_id")
