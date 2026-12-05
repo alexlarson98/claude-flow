@@ -71,7 +71,7 @@ def call(url, body=None, timeout=PRESS_TIMEOUT):
     except (URLError, OSError, ValueError, http.client.HTTPException):
         return 0, None
     if len(raw) > MAX_ANSWER:
-        return 502, {"message": "The button server's answer was over 1 MB."}
+        return 502, {"message": "The app that serves the buttons answered with over 1 MB."}
     try:
         return status, json.loads(raw.decode("utf-8-sig")) if raw else None
     except ValueError:
@@ -118,9 +118,9 @@ def press(server, button_id, inputs):
     """Posts the inputs to the button. Answers `{ exitCode, output }`, as a command does."""
     status, answer = call(server["url"] + "/" + quote(button_id, safe=""), inputs)
     if status == 0:
-        raise ApiError(502, "server-unreachable", "The button server didn't answer. Is it running?")
+        raise ApiError(502, "server-unreachable", "The app that serves the buttons didn't answer. Is it running?")
     answer = answer if isinstance(answer, dict) else {}
     if 200 <= status < 300:
         changes = [str(line) for line in answer.get("changes") or []]
         return {"exitCode": 0, "output": "\n".join(changes[-OUTPUT_LINES:])}
-    return {"exitCode": 1, "output": str(answer.get("message") or f"The button server answered {status}.")}
+    return {"exitCode": 1, "output": str(answer.get("message") or f"The app that serves the buttons answered {status}.")}

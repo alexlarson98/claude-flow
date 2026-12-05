@@ -18,6 +18,9 @@ A project board can read these files, so their shape is a contract: add to them,
 | `wording-review.json` | Wording waiting on the owner |
 | `questions.json` | Questions for the owner, with their answers |
 
+The repo's word list, `.claude/flow/words.md`, is shared by every feature: [writing.md](writing.md#the-word-list).
+Everything in these files that the owner reads is written in the owner's words.
+
 ## What a board reads
 
 | File in `docs/` | Shows as |
@@ -67,7 +70,8 @@ A step that doesn't apply is ticked with the reason after it: `- [x] Tested by h
 
 A dated heading per review, then one checkbox per finding, ticked once fixed:
 `- [ ] **Breaking change.** …`, `- [ ] **Missing test.** …` or `- [ ] **Structure.** …`. Only
-`flow:phase-reviewer`'s findings go here.
+`flow:phase-reviewer`'s findings go here. Each says what goes wrong for the owner and when, in their words,
+then where in the code.
 
 ## decisions.md and references/
 
@@ -153,7 +157,7 @@ choice, a finding that changes the plan, anything outside the agreed plan.
 | `id` | `Q1`, `Q2` and on, never reused in the same file |
 | `asked` | The date it was asked |
 | `phase` | The phase it came up in, as a string |
-| `question` | The question, one sentence |
+| `question` | The question, one sentence, in the owner's words |
 | `context` | What the owner needs to answer it. Markdown |
 | `options` | Each `{ id, label, detail? }`: `id` a short letter, `label` the choice, `detail` what it means |
 | `recommended` | The id of the option Claude recommends |

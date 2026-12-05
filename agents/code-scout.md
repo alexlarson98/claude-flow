@@ -19,4 +19,5 @@ Report, in under 400 words, with a `file:line` for each point:
 4. **Risks:** anything the change touches that project.md lists as risky.
 5. **Tests:** existing tests that cover this area.
 
-Leave out a heading with nothing under it. Say what you could not confirm.
+Leave out a heading with nothing under it. Say what you could not confirm. If `.claude/flow/words.md` exists,
+use its words for the things it names.

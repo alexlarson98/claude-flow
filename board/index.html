@@ -905,8 +905,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     check.addEventListener("click", function () { reloadButtons(); });
     var text;
     if (server.error) text = server.error;
-    else if (server.start) text = ["Start the button server with ", h("code", null, server.start), ", then check again."];
-    else text = "The button server isn't answering. Start it, then check again.";
+    else if (server.start) text = ["Start the app that serves the buttons with ", h("code", null, server.start), ", then check again."];
+    else text = "The app that serves the buttons isn't answering. Start it, then check again.";
     return h("div", { class: "server-hint" }, h("span", null, text), check);
   }
 
@@ -921,7 +921,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var missing = names.filter(function (name) { return !findAction(name); });
     var down = Boolean(buttonServer && (buttonServer.error || buttonServer.reachable === false));
     var missingNote = null;
-    if (missing.length && serverChecking()) missingNote = h("p", { class: "muted" }, "Checking the button server…");
+    if (missing.length && serverChecking()) missingNote = h("p", { class: "muted" }, "Asking the app for its buttons…");
     else if (missing.length && down) missingNote = serverHint();
     else if (missing.length) missingNote = h("p", { class: "inline-error" }, "No button called " + missing.join(", ") + ".");
     return h("div", { class: "test-buttons" }, h("span", { class: "label" }, "Buttons"), found.map(buttonControl), missingNote);
@@ -943,7 +943,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var state = cache.state;
     clear(slot);
     if (serverChecking()) {
-      add(slot, loadingView("Checking the button server…"));
+      add(slot, loadingView("Asking the app for its buttons…"));
       return;
     }
     if (!buttonServer.reachable || (state && !state.reachable)) {

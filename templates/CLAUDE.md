@@ -13,6 +13,7 @@ Read a doc when its row applies, and only the part you need.
 | `docs/features/<name>/decisions.md` | You are about to question or change something already settled |
 | [docs/backlog.md](docs/backlog.md) | You are starting a new feature. Read its epic |
 | [docs/todo.md](docs/todo.md) | You are checking whether something was put off, or putting something off |
+| [.claude/flow/words.md](.claude/flow/words.md) | The owner calls something by a word you didn't use, or asks what one of yours means. Add the row |
 
 ## How work gets done
 
@@ -25,6 +26,20 @@ Read a doc when its row applies, and only the part you need.
   file again unless it has changed. Build and test with the quiet commands in `.claude/flow/project.md`,
   which print only the failures and the totals.
 
+## Our words
+
+Write everything for the owner in the owner's words: replies, plans, decisions, findings, questions, tests and
+pull requests. Long is fine when it's needed; words the owner doesn't share are not.
+
+- Use the word list in `.claude/flow/words.md`, printed when a session starts, and never a word from its
+  **Not** column.
+- Don't make up labels or nicknames. An id can follow a description, never replace it.
+- A class, file or field name is not a word for the owner. Say what the thing does.
+- Explain a term you can't avoid, in everyday words, the first time in each reply or doc.
+- Say it straight: yes or no, done or not done, and what you didn't check.
+
+The full guide, with examples, is the flow plugin's `skills/feature/writing.md`.
+
 ## Git
 
 - Work on a branch, `feat/<short-name>`, from the default branch. Never commit to it directly.
@@ -34,7 +49,7 @@ Read a doc when its row applies, and only the part you need.
 - Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`, `docs/ai-usage/`,
   `.claude/flow/suggestions.md`, `.claude/flow/framework-paths`. If one is staged, stop and say so.
 - Commit only what the project needs from flow: `docs/features/`, `.claude/settings.json`,
-  `.claude/flow/project.md` and `.claude/flow/board/`.
+  `.claude/flow/project.md`, `.claude/flow/words.md` and `.claude/flow/board/`.
 
 ## Code style
 
