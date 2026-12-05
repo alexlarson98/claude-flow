@@ -414,6 +414,16 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 /* Actions */
 .actions { display: grid; gap: 12px; }
 .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.test-buttons { display: grid; gap: 10px; margin: 12px 0; }
+.test-button { display: grid; gap: 8px; }
+.test-button .action-row { align-items: flex-end; }
+.button-input { display: grid; gap: 2px; }
+.button-input select, .button-input input { min-height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.server-hint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.app-state { display: grid; gap: 10px; margin-bottom: 20px; }
+.state-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.state-list dt { color: var(--muted); }
+.state-list dd { margin: 0; }
 .output { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
 .output-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .output pre { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; background: var(--raised); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -497,6 +507,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   var tabsEl = document.getElementById("tabs");
   var meta = null;
   var actions = [];
+  var buttonServer = null;
   var cache = {};
   var currentTab = null;
 
@@ -821,7 +832,187 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   // ---------------------------------------------------------------- Actions
 
   function actionsFor(tabId) {
-    return actions.filter(function (action) { return (action.tab || "guide") === tabId; });
+    return actions.filter(function (action) { return action.source !== "server" && (action.tab || "guide") === tabId; });
+  }
+
+  function findAction(id) {
+    return actions.filter(function (action) { return action.id === id; })[0] || null;
+  }
+
+  // ---------------------------------------------------------------- Buttons beside the tests
+
+  var INPUTS_KEY = "flow-board-inputs";
+
+  function rememberedInputs() {
+    try { return JSON.parse(localStorage.getItem(INPUTS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+
+  // An input keeps its last value, by id, across buttons: pick a league once and every button uses it.
+  function rememberInput(id, value) {
+    var saved = rememberedInputs();
+    saved[id] = value;
+    try { localStorage.setItem(INPUTS_KEY, JSON.stringify(saved)); } catch (e) { /* the value just isn't kept */ }
+  }
+
+  function inputControl(input) {
+    var saved = rememberedInputs()[input.id];
+    var control;
+    if (input.type === "choice") {
+      control = h("select", null, (input.options || []).map(function (option, index) {
+        return h("option", { value: String(index) }, option.label);
+      }));
+      var savedIndex = (input.options || []).findIndex(function (option) { return String(option.value) === String(saved); });
+      if (savedIndex >= 0) control.value = String(savedIndex);
+    } else {
+      var types = { number: "number", datetime: "datetime-local", text: "text" };
+      control = h("input", { type: types[input.type] || "text" });
+      if (saved !== undefined && saved !== null) control.value = String(saved);
+    }
+    function value() {
+      if (input.type === "choice") {
+        var option = (input.options || [])[Number(control.value)];
+        return option ? option.value : null;
+      }
+      if (control.value === "") return null;
+      return input.type === "number" ? Number(control.value) : control.value;
+    }
+    control.addEventListener("change", function () { rememberInput(input.id, value()); });
+    var empty = input.type === "choice" && !(input.options || []).length;
+    return {
+      node: h("label", { class: "button-input" }, h("span", { class: "label" }, input.label),
+        empty ? h("span", { class: "muted" }, "None to pick") : control),
+      id: input.id,
+      value: value
+    };
+  }
+
+  function buttonControl(action) {
+    var controls = (action.inputs || []).map(inputControl);
+    var output = h("div");
+    var button = h("button", { class: "btn small", type: "button" }, action.label || action.id);
+    button.addEventListener("click", function () {
+      var inputs = {};
+      controls.forEach(function (control) { inputs[control.id] = control.value(); });
+      runAction(action, button, output, inputs);
+    });
+    return h("div", { class: "test-button" },
+      h("div", { class: "action-row" }, controls.map(function (control) { return control.node; }), button), output);
+  }
+
+  function serverHint() {
+    var server = buttonServer || {};
+    var check = h("button", { class: "btn small ghost", type: "button" }, "Check again");
+    check.addEventListener("click", function () { reloadButtons(); });
+    var text;
+    if (server.error) text = server.error;
+    else if (server.start) text = ["Start the button server with ", h("code", null, server.start), ", then check again."];
+    else text = "The button server isn't answering. Start it, then check again.";
+    return h("div", { class: "server-hint" }, h("span", null, text), check);
+  }
+
+  function serverChecking() {
+    return Boolean(buttonServer && !buttonServer.error && buttonServer.reachable === undefined);
+  }
+
+  function testButtons(test) {
+    var names = test.buttons || [];
+    if (!names.length) return null;
+    var found = names.map(findAction).filter(Boolean);
+    var missing = names.filter(function (name) { return !findAction(name); });
+    var down = Boolean(buttonServer && (buttonServer.error || buttonServer.reachable === false));
+    var missingNote = null;
+    if (missing.length && serverChecking()) missingNote = h("p", { class: "muted" }, "Checking the button server…");
+    else if (missing.length && down) missingNote = serverHint();
+    else if (missing.length) missingNote = h("p", { class: "inline-error" }, "No button called " + missing.join(", ") + ".");
+    return h("div", { class: "test-buttons" }, h("span", { class: "label" }, "Buttons"), found.map(buttonControl), missingNote);
+  }
+
+  // What the app's state is now, from the button server: the clock, the data, and the buttons that change it.
+  var stateSlots = [];
+
+  function statePanel() {
+    if (!buttonServer || !buttonServer.hasStatus) return null;
+    var slot = h("section", { class: "card app-state", "aria-label": "The app now" });
+    stateSlots = stateSlots.filter(function (old) { return document.body.contains(old); });
+    stateSlots.push(slot);
+    drawState(slot);
+    return slot;
+  }
+
+  function drawState(slot) {
+    var state = cache.state;
+    clear(slot);
+    if (serverChecking()) {
+      add(slot, loadingView("Checking the button server…"));
+      return;
+    }
+    if (!buttonServer.reachable || (state && !state.reachable)) {
+      add(slot, [h("span", { class: "label" }, "The app now"), serverHint()]);
+      return;
+    }
+    if (!state) {
+      add(slot, loadingView("Reading the app's state…"));
+      refreshState();
+      return;
+    }
+    add(slot, [
+      h("span", { class: "label" }, "The app now"),
+      h("dl", { class: "state-list" }, state.items.map(function (item) {
+        return [h("dt", null, item.label), h("dd", null, item.value)];
+      })),
+      state.buttons.map(findAction).filter(Boolean).map(buttonControl)
+    ]);
+  }
+
+  var stateLoading = null;
+
+  function refreshState() {
+    if (stateLoading) return stateLoading;
+    stateLoading = api("/api/state").then(function (state) { cache.state = state; }, function () {
+      cache.state = { items: [], buttons: [], reachable: false };
+    }).then(function () {
+      stateLoading = null;
+      stateSlots = stateSlots.filter(function (slot) { return document.body.contains(slot); });
+      stateSlots.forEach(drawState);
+    });
+    return stateLoading;
+  }
+
+  // The commands come at once; the button server's buttons follow, so a server that is down never holds up the page.
+  var buttonsAsked = 0;
+
+  function loadButtons() {
+    var asked = ++buttonsAsked;
+    return api("/api/actions").then(function (data) {
+      actions = (data && data.actions) || [];
+      buttonServer = (data && data.server) || null;
+      if (buttonServer && !buttonServer.error) loadServerButtons(asked);
+    }, function () { actions = []; buttonServer = null; });
+  }
+
+  function loadServerButtons(asked) {
+    api("/api/server-buttons").then(function (data) {
+      if (asked !== buttonsAsked) return;
+      actions = actions.concat(data.buttons || []);
+      buttonServer.reachable = Boolean(data.reachable);
+    }, function (error) {
+      if (asked !== buttonsAsked) return;
+      buttonServer.reachable = false;
+      buttonServer.error = error.message;
+    }).then(function () {
+      if (asked === buttonsAsked) repaintButtons();
+    });
+  }
+
+  function repaintButtons() {
+    // Before a tab's data has loaded there is nothing to repaint: it draws with the buttons once it has.
+    if (currentTab === "features" && cache.features) paintMail(true);
+    else if (currentTab === "tests" && cache.tests) paintTab(cache.tests);
+  }
+
+  function reloadButtons() {
+    delete cache.state;
+    loadButtons().then(repaintButtons);
   }
 
   function actionsPanel(tabId) {
@@ -836,7 +1027,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     return h("div", { class: "actions" }, h("div", { class: "action-row" }, buttons), output);
   }
 
-  function runAction(action, button, output) {
+  function runAction(action, button, output, inputs) {
     if (action.confirm && !window.confirm(action.confirm)) return;
     var label = action.label || action.id;
     button.disabled = true;
@@ -844,14 +1035,15 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     output.appendChild(h("div", { class: "output" },
       h("div", { class: "output-head" }, h("span", { class: "loading", style: "padding:0" }, h("span", { class: "spinner" }), "Running " + label + "…"))));
     announce("Running " + label);
-    api("/api/actions/" + encodeURIComponent(action.id), {}).then(function (result) {
+    api("/api/actions/" + encodeURIComponent(action.id), { inputs: inputs || {} }).then(function (result) {
       var ok = result.exitCode === 0;
+      var outcome = action.source === "server" ? (ok ? "Done" : "Refused") : "Exit code " + result.exitCode;
       clear(output);
       output.appendChild(h("div", { class: "output" },
-        h("div", { class: "output-head" }, h("strong", null, label),
-          h("span", { class: "badge " + (ok ? "ok" : "bad") }, "Exit code " + result.exitCode)),
+        h("div", { class: "output-head" }, h("strong", null, label), h("span", { class: "badge " + (ok ? "ok" : "bad") }, outcome)),
         h("pre", null, result.output || "(no output)")));
-      announce(label + " finished with exit code " + result.exitCode);
+      announce(label + ": " + outcome);
+      if (action.source === "server") refreshState();
     }, function (error) {
       clear(output);
       output.appendChild(errorView(error.message));
@@ -1119,6 +1311,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       h("div", { class: "test-head" }, h("span", { class: "todo-title" }, inline(test.title)), h("span", { class: "muted" }, test.group || "")),
       (test.steps || []).length ? h("ol", { class: "test-steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
       test.expect ? h("p", { class: "expect" }, h("strong", null, "Expect: "), inline(test.expect)) : null,
+      done ? null : testButtons(test),
       h("label", { class: "toggle" }, checkbox, "Complete"), " ", errorSlot));
   }
 
@@ -1231,7 +1424,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       } }
     ];
     if ((feature.tests || []).length) {
-      sections.push({ id: "tests", title: "Tests", count: open.tests || 0, body: function () { return testsSectionFor(feature); } });
+      sections.push({ id: "tests", title: "Tests", count: open.tests || 0, body: function () { return [statePanel(), testsSectionFor(feature)]; } });
     }
     sections.push({ id: "decisions", title: "Decisions", count: (feature.decisions || []).length, body: function () {
       return decisionsSection(feature) || h("div", { class: "card state" }, h("p", null, inline("No decisions yet. They show once `decisions.md` has dated entries.")));
@@ -1596,9 +1789,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     });
     var toggle = h("label", { class: "toggle" }, checkbox, done ? "Complete" : "Mark complete");
 
-    var buttons = (test.buttons || []).length
-      ? h("div", { class: "files", style: "margin-top:10px" }, h("span", null, "Uses:"), test.buttons.map(function (name) { return h("span", { class: "badge outline" }, name); }))
-      : null;
+    var buttons = done ? null : testButtons(test);
     var body = [
       test.why ? h("p", { class: "test-why" }, inline(test.why)) : null,
       (test.steps || []).length ? h("ol", { class: "test-steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
@@ -1651,6 +1842,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     }
     return [
       pageHead("Manual tests", "Do each test as written, then mark it complete. Completed tests fold away with their date."),
+      statePanel(),
       withTests.map(testsSection)
     ];
   }
@@ -2163,7 +2355,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   function refreshAll() {
     cache = {};
     var features = loadFeatures().then(function (data) { cache.features = data; }, function () { /* the tab shows the error */ });
-    Promise.all([features, loadCounted()]).then(function () { drawTabs(); route(); });
+    Promise.all([features, loadCounted(), loadButtons()]).then(function () { drawTabs(); route(); });
   }
 
   function drawMeta() {
@@ -2207,7 +2399,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       if (!meta.tabs || !meta.tabs.length) meta.tabs = [{ id: "features", title: "Features", kind: "builtin" }];
       drawMeta();
       return Promise.all([
-        api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; }),
+        loadButtons(),
         loadFeatures().then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ }),
         loadCounted()
       ]);

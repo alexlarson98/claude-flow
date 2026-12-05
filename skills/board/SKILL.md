@@ -21,6 +21,8 @@ commits) and **Not started** (`docs/backlog.md`'s epics with no feature yet). A 
 |---|---|
 | `board.json` | `{ "tabs": ["tests", "usage"] }`, either or both: the features' manual tests and the usage report |
 | `*.md` or `*.html` | A tab of the repo's own, titled from its first heading. A leading number orders them: `10-deploy.md` |
-| `actions.json` | Buttons: `{ "actions": [{ "id", "label", "command", "tab", "confirm" }] }`. `command` runs from the repo root, up to two minutes; `tab` is where the button shows (default `guide`); `confirm` is a question asked first |
+| `actions.json` | Buttons: `{ "actions": [{ "id", "label", "command", "tab", "confirm" }], "server": { "url", "status", "start" } }`. `command` runs from the repo root, up to two minutes; `tab` is where the button shows (default `guide`); `confirm` is a question asked first. `server` is the repo's button server, for test buttons with inputs (`board/CONTRACT.md`, **Button server**) |
 
-When the owner asks for a tab or a button, add it there. Never change the plugin for one repo.
+When the owner asks for a tab or a button, add it there. Never change the plugin for one repo. A manual test
+names its buttons in `buttons`, and they show beside it. If the server isn't answering, the page shows its `start`
+command.

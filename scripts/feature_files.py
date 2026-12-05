@@ -371,7 +371,8 @@ def open_tests(plan):
         for test in group.get("tests", []):
             if not test.get("completedOn"):
                 found.append({"id": test.get("id"), "title": test.get("title", ""), "steps": test.get("steps", []),
-                              "expect": test.get("expect", ""), "group": group.get("title", "")})
+                              "expect": test.get("expect", ""), "buttons": test.get("buttons", []),
+                              "group": group.get("title", "")})
     return found
 
 

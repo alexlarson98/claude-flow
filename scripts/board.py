@@ -24,6 +24,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+import button_server
 from feature_files import (ApiError, answer_question, answer_wording, backlog_epics, complete_test, feature_status,
                            last_logged, open_findings, open_tests, parse_decisions, parse_phases, percent_done,
                            progress_field, read_json, readme_description, readme_title, todo_sections,
@@ -46,6 +47,7 @@ OUTPUT_LINES = 200
 UNUSED_DAYS = 30
 MAX_BODY = 1_000_000
 GIT_TIMEOUT = 10
+# Long enough for a button server that is up to answer, short enough not to hold the page when it is down.
 LATEST_COMMITS = 12
 BRANCH_COMMITS = 100
 
@@ -533,20 +535,55 @@ def repo_board_file(root, name):
     return path
 
 
-def read_actions(root):
+def read_actions_file(root):
     path = os.path.join(root, REPO_BOARD, "actions.json")
     if not os.path.isfile(path):
-        return []
+        return {}
     content = read_json(path)
-    if content is None:
+    if not isinstance(content, dict):
         raise ApiError(500, "invalid-json", "actions.json is not valid JSON.")
-    return content.get("actions", [])
+    return content
+
+
+def read_actions(root):
+    return read_actions_file(root).get("actions", [])
+
+
+def button_server_of(root):
+    return button_server.configured(read_actions_file(root).get("server"))
 
 
 def action_list(root):
-    return [{"id": action["id"], "label": action.get("label", action["id"]), "tab": action.get("tab", "guide"),
-             "confirm": action.get("confirm")}
-            for action in read_actions(root)]
+    """The repo's commands, never a command itself, and whether it has a button server. The server isn't called here,
+    so the page draws without waiting on it: `/api/server-buttons` asks it."""
+    actions = [{"id": action["id"], "label": action.get("label", action["id"]), "tab": action.get("tab", "guide"),
+                "confirm": action.get("confirm"), "inputs": [], "source": "command"}
+               for action in read_actions(root)]
+    try:
+        server = button_server_of(root)
+    except ApiError as error:
+        return {"actions": actions, "server": {"start": "", "hasStatus": False, "error": error.message}}
+    if server is None:
+        return {"actions": actions, "server": None}
+    return {"actions": actions, "server": {"start": server["start"], "hasStatus": bool(server["status"]), "error": None}}
+
+
+def server_button_list(root):
+    """The button server's buttons whose ids no command has: `{ buttons, reachable }`."""
+    server = button_server_of(root)
+    if server is None:
+        return {"buttons": [], "reachable": False}
+    found, reachable = button_server.buttons(server)
+    taken = {action.get("id") for action in read_actions(root)}
+    return {"buttons": [button for button in found if button["id"] not in taken], "reachable": reachable}
+
+
+def server_status(root):
+    """What the button server says about the app now. Empty and unreachable without a status URL."""
+    server = button_server_of(root)
+    if server is None or not server["status"]:
+        return {"items": [], "buttons": [], "reachable": False}
+    return button_server.state(server)
 
 
 def kill_tree(process):
@@ -575,11 +612,17 @@ def run_command(command, folder):
     return {"exitCode": exit_code, "output": "\n".join(last_lines)}
 
 
-def run_action(root, action_id):
+def run_action(root, action_id, body=None):
     for action in read_actions(root):
         if action.get("id") == action_id:
             return run_command(action["command"], root)
-    raise ApiError(404, "unknown-action", "There is no action by that name.")
+    server = button_server_of(root)
+    if server is None:
+        raise ApiError(404, "unknown-action", "There is no action by that name.")
+    inputs = (body or {}).get("inputs") or {}
+    if not isinstance(inputs, dict):
+        raise ApiError(400, "bad-inputs", "The inputs must be an object.")
+    return button_server.press(server, action_id, inputs)
 
 
 # --- The server -------------------------------------------------------------------------------------------
@@ -593,6 +636,8 @@ GET_ROUTES = {
     "/api/questions": questions_list,
     "/api/usage": usage,
     "/api/actions": action_list,
+    "/api/server-buttons": server_button_list,
+    "/api/state": server_status,
     "/api/todo": todo,
     "/api/changes": changes,
     "/api/backlog": backlog,
@@ -707,7 +752,7 @@ class BoardHandler(BaseHTTPRequestHandler):
         if path in POST_ROUTES:
             self.send_json(200, POST_ROUTES[path](root, body))
         elif path.startswith("/api/actions/"):
-            self.send_json(200, run_action(root, unquote(path[len("/api/actions/"):])))
+            self.send_json(200, run_action(root, unquote(path[len("/api/actions/"):]), body))
         else:
             raise not_found()
 

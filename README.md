@@ -75,9 +75,15 @@ before writing it, and waits for your yes. It merges into files that exist and n
 | `docs/system.md` | The repo's parts and where their code lives |
 | `docs/backlog.md`, `docs/todo.md` | Epics and their order; work put off until later |
 | `.claude/settings.json` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` at 250000, and empty commit and PR attribution |
+| `.gitignore`, `.gitattributes` | Ignored: `.claude/settings.local.json`, the usage log (`docs/ai-usage/`), the suggestions notepad and `framework-paths`. Shell scripts kept with LF endings |
+| `.claude/flow/board/` | `board.json` with the Tests tab on, and `actions.json` for the test buttons |
 | `scripts/test`, `scripts/build` | Only if you want them: quiet scripts that print the failures, the totals and the log's path |
 
-Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
+CLAUDE.md's **Git** section sets the rules: a branch per feature, commits only on your yes, a pull request you
+merge, no credit to Claude, and nothing committed but what the project needs: no secrets, personal files or usage log.
+
+Run it again at any time: it checks each piece, stops when everything is there, and otherwise offers only what
+is missing. Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
 
 ## Working with it
 
@@ -124,7 +130,8 @@ What only fits this repo. The skill and both agents read it.
 |---|---|
 | **Commands** | How to build and test, ideally the quiet scripts, how to run one suite, and the shell you type commands in |
 | **Risks** | What a change can reach (routes, screens, jobs, stored data), and each area where going wrong is costly. The agents check these; a small change touching one gets a review |
-| **Extra steps** | Anything the generic steps don't cover: how database changes are applied, where manual tests run, where how-to docs live |
+| **Buttons** | Where the manual tests' buttons come from, how to start them, and where a new one goes |
+| **Extra steps** | Anything the generic steps don't cover: how database changes are applied, where how-to docs live |
 
 ```markdown
 ## Commands
@@ -148,7 +155,7 @@ What only fits this repo. The skill and both agents read it.
 
 | What | Where |
 |---|---|
-| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Commit it |
+| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Git-ignored: it stays on your machine |
 | The last session's size | Printed at each start, with a warning past 450 requests or any compaction: keep to one phase per session |
 | The report | `python scripts/summarise.py`, run by `/flow:ai-tune`, which never reads the raw log |
 | Tuning history | `docs/ai-usage/tuning.md`: each change made, its framework version, and later whether it helped |
@@ -176,7 +183,7 @@ the browser. It runs until the session ends.
 | To do | Each feature's open steps, findings and what waits on you, then the unticked items of `docs/todo.md` under their headings | Always |
 | Changes | The branch, its uncommitted files grouped by top folder, and its commits since it left the default branch | Always |
 | Not started | The epics in `docs/backlog.md`'s **Order** table that have no feature folder yet | Always |
-| Tests | The manual tests, each with a Complete toggle that sets `completedOn` | `board.json` |
+| Tests | The manual tests, each with its buttons and a Complete toggle that sets `completedOn` | `board.json` |
 | Usage | The usage report from the session log | `board.json` |
 
 A repo builds on it in `.claude/flow/board/`, never by changing the plugin:
@@ -185,7 +192,29 @@ A repo builds on it in `.claude/flow/board/`, never by changing the plugin:
 |---|---|
 | `board.json` | `{ "tabs": ["tests", "usage"] }`, either or both |
 | `*.md`, `*.html` | A tab of the repo's own, titled from its first heading. `10-deploy.md` sorts before `20-data.md`. An HTML tab is one self-contained file: the board serves it nothing else from the folder |
-| `actions.json` | Buttons: `{ "actions": [{ "id": "seed", "label": "Seed LocalDB", "command": "bash scripts/seed", "tab": "guide", "confirm": "Wipe and reseed?" }] }`. A command runs from the repo root for up to two minutes, and its output shows under the button |
+| `actions.json` | Buttons: `{ "actions": [{ "id": "seed", "label": "Seed LocalDB", "command": "bash scripts/seed", "tab": "guide", "confirm": "Wipe and reseed?" }] }`. A command runs from the repo root for up to two minutes, and its output shows under the button. Add `"server": { "url", "status", "start" }` for a button server |
+
+### Test buttons
+
+A manual test names the buttons it needs in its `buttons`, and they show beside it, ready to press. A button is a
+command in `actions.json`, or comes from the repo's **button server**: its own dev tools, on this machine, answering
+three requests.
+
+| Request | Answers |
+|---|---|
+| `GET <url>` | The buttons: `[{ id, label, confirm?, inputs: [{ id, label, type, options? }] }]`, `type` one of `choice`, `number`, `text`, `datetime` |
+| `POST <url>/<id>` | Presses one, with the inputs as `{ <input id>: value }`: `{ changes: [...] }`, or a 4xx `{ error, message }` |
+| `GET <status>` | Optional. The app's state now, `{ items: [{ label, value }], buttons: [id] }`, shown above the tests |
+
+```json
+{ "server": { "url": "http://localhost:5199/api/test-actions",
+              "status": "http://localhost:5199/api/test-actions/status",
+              "start": "scripts\\dev-tools.cmd" } }
+```
+
+Any stack can serve this: a few routes in the app's own dev build is enough. What a button must do (local only,
+safe twice, asks before throwing data away) is in [formats.md](skills/feature/formats.md#buttons). The board
+keeps each input's last value, so a league picked once stays picked.
 
 A repo with its own test tools leaves Tests off and keeps using those. Each run makes a token: the
 link `/flow:board` prints carries it, and the page sends it with every request, so nothing without the link (another

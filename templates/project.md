@@ -21,6 +21,13 @@ well as the generic list; a small change that touches one gets `flow:phase-revie
 
 - **<Area>:** what going wrong looks like, and when.
 
+## Buttons
+
+The manual tests' buttons, which change or force what a test needs: `<the repo's dev tools, or scripts, or
+none>`. Start them with `<start command>`; the board lists them from `.claude/flow/board/actions.json`.
+
+- A new button goes in `<where the buttons' code lives>`, with a test that it exists.
+
 ## Extra steps
 
 - **<Step>:** what to do, and when. For example: how a database change is applied, where manual tests are

@@ -1,6 +1,6 @@
 ---
 name: init
-description: Set a repo up for the flow plugin, new or existing - CLAUDE.md, .claude/flow/project.md, docs/system.md, the backlog and todo files, settings and quiet test scripts. Use when the user asks to set up, adopt or install flow in a repo.
+description: Set a repo up for the flow plugin, new or existing - CLAUDE.md, .claude/flow/project.md, docs/system.md, the backlog and todo files, settings, git ignores, test buttons and quiet test scripts. Safe to run again - it only offers what is missing. Use when the user asks to set up, adopt or install flow in a repo.
 ---
 
 # Set a repo up for flow
@@ -17,6 +17,25 @@ The templates are in `${CLAUDE_PLUGIN_ROOT}/templates/`.
   whole set, if the user has seen it all.
 - **Never clobber.** Merge into a file that exists; skip a file that already does the job.
 - Fill in what you can find, and ask for the rest. Leave no `<placeholder>` behind without saying so.
+
+## 0. Already set up?
+
+Check each piece in step 2's table, the git lines in step 2's **Git** and the board files in step 4: does it
+exist, and does it hold what the template asks for? Compare by meaning, not wording.
+
+Some pieces are optional, and a choice already made counts as done:
+
+| Piece | Done when |
+|---|---|
+| `scripts/test`, `scripts/build` | project.md's **Commands** names the build and test commands, quiet or not |
+| `board.json` | It exists, or project.md says the repo runs manual tests in its own tool |
+| `actions.json` | It exists, or project.md's **Buttons** says there are none yet |
+| `.gitattributes`'s `scripts/` lines | There are no `scripts/test` or `scripts/build` |
+| A settings value the owner chose to keep | It is set at all |
+
+- **Every piece is done:** say the repo is already set up, list what was checked, and stop. Write nothing.
+- **Some are:** list what is done, then go through step 1 for what the missing pieces need, and offer only those.
+- **None are:** carry on from step 1.
 
 ## 1. Read what's there
 
@@ -42,10 +61,37 @@ Set out each file and what it will hold, then wait for a yes.
 | `docs/system.md` | `templates/system.md`, with the parts and areas found | Leave it, and add a **Where to look** table if it has none |
 | `docs/backlog.md`, `docs/todo.md` | `templates/backlog.md`, `templates/todo.md` | Leave them |
 | `.claude/settings.json` | Merge `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "250000" }` and `"attribution": { "commit": "", "pr": "" }`, so no commit or pull request credits Claude. If `extraKnownMarketplaces` has the plugin's marketplace, set `"autoUpdate": true` on it, so every repo picks up new versions | Keep every other key. If a value is already set, ask before changing it |
+| `.gitignore`, `.gitattributes` | The lines in **Git** below | Add only the lines it lacks, under a `# flow` comment |
 | `scripts/test`, `scripts/build` | Only if the user wants them: see step 3 | Leave them |
 
 The compact window makes a long session compact at 250k tokens instead of the model's much larger default,
 so a session doesn't carry its whole history into every turn.
+
+### Git
+
+Claude Code doesn't ignore its own personal files, and flow's usage log and suggestions notepad belong to the
+machine, not the project, so `.gitignore` gets:
+
+```
+# flow
+.claude/settings.local.json
+.claude/flow/suggestions.md
+.claude/flow/framework-paths
+docs/ai-usage/
+```
+
+and `.gitattributes`, so the shell scripts keep working when checked out on Windows:
+
+```
+# flow
+*.sh text eol=lf
+scripts/test text eol=lf
+scripts/build text eol=lf
+```
+
+Leave out the `scripts/` lines when the repo has no quiet scripts. If any of these is already tracked, say so and
+offer `git rm -r --cached` for it, which keeps it on disk; never delete the file itself. The git rules
+themselves are CLAUDE.md's **Git** section.
 
 ## 3. Quiet test and build scripts
 
@@ -63,10 +109,14 @@ Put the commands, quiet or not, in project.md's **Commands**.
 ## 4. Finish
 
 - Say what was written, and what was left for the user to fill in.
-- Say to commit `docs/ai-usage/sessions/` as sessions are logged there: it is what `/flow:ai-tune` reads to
-  measure what the workflow costs.
 - Suggest `/flow:board` to see every skill, agent and hook, and ask whether the repo has its own tool for
-  manual tests and wording. If not, write `.claude/flow/board/board.json` turning on `tests` and `review`.
+  manual tests. If not, write `.claude/flow/board/board.json` turning on `tests`.
+- Ask what the manual tests' buttons will be, and fill in project.md's **Buttons**:
+  - **The app has dev tools, or will:** they serve the buttons as the board's button server
+    (`${CLAUDE_PLUGIN_ROOT}/board/CONTRACT.md`, **Button server**). Write `.claude/flow/board/actions.json` with
+    its `server`: the URL that lists them, the status URL if it has one, and the command that starts it.
+  - **Scripts will do:** each button is an `actions` entry in `actions.json`, its `command` a script.
+  - **None yet:** leave the section saying so; `/flow:feature` adds them when a test first needs one.
 - Copy `${CLAUDE_PLUGIN_ROOT}/templates/suggestions.md` to `.claude/flow/suggestions.md`, and say it is the
   place to note changes wanted in the plugin itself; `/flow:suggest` sends them to the plugin's repo.
 - Suggest `/flow:feature` to plan the first feature.

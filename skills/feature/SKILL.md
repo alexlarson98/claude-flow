@@ -130,8 +130,9 @@ Then report what changed, the test results, what the review found, and anything 
 Add the phase's tests to `docs/features/<name>/manual-tests.json` ([formats.md](formats.md#manual-testsjson)).
 Assume nothing:
 
-- If a test needs something changed or forced, give it a tool, script or button rather than hand edits, as
-  project.md's **Extra steps** say.
+- If a test needs something changed or forced, give it a button rather than hand edits, and name it in the
+  test's `buttons`. Use one that exists if it fits; otherwise add one where project.md's **Buttons** say,
+  meeting [formats.md](formats.md#buttons)'s standard. A repo with no buttons uses a script or tool instead.
 - Every test says exactly what to do and exactly what to see.
 - A step the owner has to type is a command you have confirmed runs on this machine, in the owner's shell.
 - Put free tests first. A test that costs money says so.
