@@ -37,31 +37,160 @@ def read_json(path):
         return None
 
 
-# --- README.md and progress.md ----------------------------------------------------------------------------
+# --- README.md, progress.md and reviews.md ---------------------------------------------------------------
+
+STEP_NAMES = ("Designed", "Built", "Reviewed", "Tested by hand", "Shipped")
+LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+BOLD_START = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$", re.S)
+LOG_DATE = re.compile(r"^(?:[-*]\s+(?:\*\*)?|#{3,}\s+)(20\d\d-\d\d-\d\d)")
+
+
+def plain(text):
+    """Markdown links as their text, with no bold or code marks."""
+    return LINK.sub(r"\1", text).replace("**", "").replace("`", "").strip()
+
+
+def section(text, heading):
+    """The lines under `## <heading>`, up to the next `## `."""
+    lines = []
+    inside_section = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside_section = line.strip() == f"## {heading}"
+            continue
+        if inside_section:
+            lines.append(line)
+    return lines
+
+
+def checklist(lines):
+    """Each `- [ ]` line with its indented continuation lines joined on: `{ indented, done, text }`."""
+    items = []
+    current = None
+    for line in lines:
+        match = CHECKBOX.match(line)
+        if match:
+            indent, mark, text = match.groups()
+            current = {"indented": bool(indent), "done": mark != " ", "text": text.strip()}
+            items.append(current)
+        elif not line.strip() or not line[0].isspace():
+            current = None
+        elif current is not None:
+            current["text"] += " " + line.strip()
+    return items
+
 
 def phase_title(text):
     bold = re.match(r"\*\*(.+?)\*\*", text)
     return bold.group(1) if bold else text.strip()
 
 
+def after_bold(text):
+    """What follows the bold title, without the comma or colon that joined it to the title."""
+    bold = BOLD_START.match(text)
+    return re.sub(r"^[,:;]\s*", "", bold.group(2).strip()) if bold else ""
+
+
+def unwrapped(note):
+    """`(dropped by the owner)` as `dropped by the owner`, and a leading dash or colon dropped."""
+    note = re.sub(r"^[\s—–:,.-]+", "", note).strip()
+    if note.startswith("(") and note.endswith(")") and note.count("(") == 1:
+        return note[1:-1].strip()
+    return note
+
+
+def parse_step(text, done):
+    """`**Built.** API first` and `Built (API first)` both read as the label Built and a note."""
+    bold = BOLD_START.match(text)
+    if bold:
+        return {"label": bold.group(1).strip().rstrip(".:"), "done": done, "note": unwrapped(bold.group(2))}
+    for name in STEP_NAMES:
+        if text.lower().startswith(name.lower()):
+            return {"label": name, "done": done, "note": unwrapped(text[len(name):])}
+    return {"label": text, "done": done, "note": ""}
+
+
 def parse_phases(readme):
     """The checkboxes under `## Phases`: a phase at the margin, its steps indented under it."""
     phases = []
-    in_phases = False
-    for line in readme.splitlines():
-        if line.startswith("## "):
-            in_phases = line.strip() == "## Phases"
-            continue
-        match = CHECKBOX.match(line)
-        if not in_phases or not match:
-            continue
-        indent, mark, text = match.groups()
-        done = mark != " "
-        if not indent:
-            phases.append({"title": phase_title(text), "done": done, "steps": []})
+    for item in checklist(section(readme, "Phases")):
+        if not item["indented"]:
+            phases.append({"title": phase_title(item["text"]), "done": item["done"],
+                           "description": after_bold(item["text"]), "steps": []})
         elif phases:
-            phases[-1]["steps"].append({"label": text.strip(), "done": done})
+            phases[-1]["steps"].append(parse_step(item["text"], item["done"]))
     return phases
+
+
+def phase_progress(phase):
+    if phase["done"]:
+        return 1
+    steps = phase["steps"]
+    if not steps:
+        return 0
+    return sum(1 for step in steps if step["done"]) / len(steps)
+
+
+def percent_done(phases):
+    """Rounded down, so 100 means every phase is done."""
+    if not phases:
+        return 0
+    return int(sum(phase_progress(phase) for phase in phases) * 100 / len(phases))
+
+
+def feature_status(phases):
+    if phases and all(phase["done"] for phase in phases):
+        return "done"
+    if any(phase["done"] or any(step["done"] for step in phase["steps"]) for phase in phases):
+        return "in-progress"
+    return "not-started"
+
+
+def readme_title(readme):
+    for line in readme.splitlines():
+        if line.startswith("# "):
+            return plain(line[2:])
+    return None
+
+
+def readme_description(readme):
+    """The first paragraph after the `# ` title."""
+    lines = readme.splitlines()
+    for start, line in enumerate(lines):
+        if line.startswith("# "):
+            break
+    else:
+        return ""
+    paragraph = []
+    for line in lines[start + 1:]:
+        if not line.strip():
+            if paragraph:
+                break
+            continue
+        if line.startswith("#") or CHECKBOX.match(line):
+            break
+        paragraph.append(line.strip())
+    return plain(" ".join(paragraph))
+
+
+def last_logged(progress):
+    """The newest date that starts a line or a `###` heading under `## Log`."""
+    dates = [match.group(1) for line in section(progress, "Log") for match in [LOG_DATE.match(line.strip())] if match]
+    return max(dates) if dates else None
+
+
+def open_findings(reviews):
+    """reviews.md's unticked findings: the bold kind, then the rest."""
+    findings = []
+    for item in checklist(reviews.splitlines()):
+        if item["done"]:
+            continue
+        bold = BOLD_START.match(item["text"])
+        if bold:
+            findings.append({"kind": bold.group(1).strip().rstrip(".:"), "text": bold.group(2).strip()})
+        else:
+            findings.append({"kind": "", "text": item["text"]})
+    return findings
 
 
 def progress_field(progress, label):
@@ -115,6 +244,17 @@ def find_by_id(items, item_id, what):
         if item.get("id") == item_id:
             return item
     raise ApiError(404, f"unknown-{what}", f"There is no {what} with the id {item_id}.")
+
+
+def open_tests(plan):
+    """The plan's tests not complete yet, each with its group's title."""
+    found = []
+    for group in plan.get("groups", []):
+        for test in group.get("tests", []):
+            if not test.get("completedOn"):
+                found.append({"id": test.get("id"), "title": test.get("title", ""), "steps": test.get("steps", []),
+                              "expect": test.get("expect", ""), "group": group.get("title", "")})
+    return found
 
 
 def complete_test(path, test_id, done):
