@@ -49,8 +49,7 @@ GIT_TIMEOUT = 10
 LATEST_COMMITS = 12
 BRANCH_COMMITS = 100
 
-BUILTIN_TABS = {"guide": "Guide", "features": "Features", "review": "Review", "todo": "To do", "changes": "Changes",
-                "not-started": "Not started"}
+BUILTIN_TABS = {"guide": "Guide", "features": "Features", "todo": "To do", "changes": "Changes", "not-started": "Not started"}
 OPTIONAL_TABS = {"tests": "Manual tests", "usage": "Usage"}
 HOOK_SCRIPTS = {
     "session-status.sh": "Prints the branch's feature, its next step and what is open, then logs new sessions.",

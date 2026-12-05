@@ -254,6 +254,14 @@ main.mail > * { max-width: none; }
 .reader:focus { outline: none; }
 .reader > * { max-width: 760px; }
 .back { display: none; }
+.pane-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+.pane-tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: -1px; border: 0;
+  border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer;
+}
+.pane-tab:hover { color: var(--text); }
+.pane-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-text); }
+.pane-tab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .headline { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .headline p { margin-top: 8px; color: var(--muted); }
 .percent { flex: none; font-size: 48px; line-height: 1; font-weight: 700; }
@@ -262,9 +270,6 @@ main.mail > * { max-width: none; }
 .next-step h2 { margin-bottom: 4px; color: var(--accent-text); font-size: 15px; }
 .reader section { margin-bottom: 32px; }
 .findings h2 { color: var(--warn); }
-.wording-note { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px; border-radius: var(--radius); background: var(--warn-soft); }
-.wording-note h2 { margin: 0; color: var(--warn); font-size: 15px; }
-.wording-note a { font-weight: 500; }
 
 .todos { margin: 0; padding: 0; list-style: none; }
 .todos > li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -359,8 +364,8 @@ textarea, input[type="text"] {
 .answer-line { font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--raised); }
 .form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
-/* Review: questions and wording waiting on the owner */
-.review-queue { max-width: 860px; }
+/* A feature's review: questions and wording waiting on the owner */
+.review-queue { max-width: 860px; margin-bottom: 20px; }
 .question { display: grid; gap: 12px; }
 .question h3 { font-size: 17px; line-height: 1.4; }
 .question .context { color: var(--muted); font-size: 14px; }
@@ -387,7 +392,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 .option-detail { color: var(--muted); font-size: 14px; }
 .quiet-group > h2 { color: var(--muted); }
 .waiting > h2 { color: var(--warn); }
-.waiting .wording-note { margin-top: 12px; }
 
 /* Decisions, in the feature's pane */
 .decision-list { margin: 0; padding: 0; list-style: none; }
@@ -859,7 +863,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   var PHASE_STEPS = [
     ["flow:code-scout", "finds the code to reuse and what the change reaches."],
     ["Designed", "Claude proposes the design; nothing is built before your yes."],
-    ["Built", "code and tests; wording for you goes to Review."],
+    ["Built", "code and tests; wording for you shows on the feature's page."],
     ["Reviewed", "`flow:phase-reviewer` looks for breaking changes, missing tests and code in the wrong shape."],
     ["Tested by hand", "you tick the manual tests."],
     ["Shipped", "the Open line is clear, the log moves to history.md, and a commit is offered."]
@@ -1125,20 +1129,35 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       h("ul", { class: "todos" }, tests.map(function (test) { return testRow(feature, test); })));
   }
 
-  function waitingSection(feature) {
-    var questions = feature.questions || [];
-    var waiting = (feature.open || {}).waiting || 0;
-    var wording = Math.max(0, waiting - questions.length);
-    if (!waiting) return null;
-    var keys = questions.map(function (question) { return "q:" + feature.name + ":" + question.id; });
-    return h("section", { class: "waiting" },
-      h("h2", null, "Waiting on you (" + waiting + ")"),
-      questions.length ? h("div", { class: "stack" }, questions.map(function (question, index) {
-        return questionCard(feature.name, question, null, keys[index + 1] || null);
-      })) : null,
-      wording ? h("div", { class: "wording-note" },
-        h("span", null, plural(wording, "piece of wording", "pieces of wording") + " to settle"),
-        h("a", { href: "#review" }, "Answer on the Review tab →")) : null);
+  // The feature's own questions and wording. Before the review data has loaded, its unanswered questions.
+  function featureReviewItems(feature) {
+    if (!cache.review) {
+      return (feature.questions || []).map(function (question) { return { kind: "question", feature: feature.name, item: question }; });
+    }
+    return reviewItems(cache.review).filter(function (entry) { return entry.feature === feature.name; });
+  }
+
+  function reviewSection(feature) {
+    var all = featureReviewItems(feature);
+    var waiting = all.filter(function (entry) { return !isAnswered(entry.item); });
+    var answered = all.filter(function (entry) {
+      if (!isAnswered(entry.item)) return false;
+      return entry.kind === "question" ? !entry.item.recordedOn : !entry.item.appliedOn;
+    });
+    var applied = all.filter(function (entry) { return entry.kind === "wording" && entry.item.appliedOn; });
+    return [
+      waiting.length ? h("section", { class: "waiting review-queue" },
+        h("h2", null, "Waiting on you (" + waiting.length + ")"),
+        h("p", { class: "block-lead" }, "Answer here or in the terminal; Claude records each answer in the decisions below."),
+        reviewCards(waiting)) : null,
+      answered.length ? h("section", { class: "review-queue quiet-group" },
+        h("h2", null, "Answered — Claude will record these (" + answered.length + ")"),
+        h("p", { class: "block-lead" }, "Claude writes each into the decisions, or applies the wording, in the next session. Change an answer until then."),
+        reviewCards(answered)) : null,
+      applied.length ? h("section", { class: "review-queue" },
+        h("details", { class: "more" }, h("summary", null, "Show applied wording (" + applied.length + ")"),
+          h("div", { style: "margin-top:12px" }, reviewCards(applied)))) : null
+    ];
   }
 
   function decisionDate(isoDate) {
@@ -1159,23 +1178,16 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
         (decision.items || []).length ? h("ul", null, decision.items.map(function (item) { return h("li", null, inline(item)); })) : null));
   }
 
-  var DECISIONS_SHOWN = 3;
 
   function decisionsSection(feature) {
     var decisions = (feature.decisions || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     if (!decisions.length) return null;
-    var first = decisions.slice(0, DECISIONS_SHOWN);
-    var earlier = decisions.slice(DECISIONS_SHOWN);
-    return h("section", { class: "decisions" },
-      h("h2", null, "Decisions (" + decisions.length + ")"),
-      h("ol", { class: "decision-list" }, first.map(decisionEntry)),
-      earlier.length ? h("details", { class: "more" }, h("summary", null, "Show " + plural(earlier.length, "earlier decision", "earlier decisions")),
-        h("ol", { class: "decision-list" }, earlier.map(decisionEntry))) : null);
+    return h("section", { class: "decisions" }, h("ol", { class: "decision-list" }, decisions.map(decisionEntry)));
   }
 
   function featureReader(feature) {
-    var phases = feature.phases || [];
-    var stepped = phasesWithSteps(phases);
+    var sections = paneSections(feature);
+    var shown = sections.filter(function (section) { return section.id === paneTab; })[0] || sections[0];
     return [
       h("a", { class: "back", href: "#features" }, "← All features"),
       h("header", { class: "headline" },
@@ -1187,16 +1199,70 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
             h("span", null, "docs/features/" + feature.name + "/"))),
         h("span", { class: "percent" }, feature.percent + "%")),
       meter(feature.percent, feature.status === "done", feature.title),
+      paneTabStrip(sections, shown),
+      h("div", { role: "tabpanel", id: "pane-panel", "aria-labelledby": "pane-tab-" + shown.id }, shown.body())
+    ];
+  }
+
+  function overviewSection(feature) {
+    var phases = feature.phases || [];
+    var stepped = phasesWithSteps(phases);
+    return [
       feature.nextStep ? h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))) : null,
-      waitingSection(feature),
       findingsSection(feature),
-      testsSectionFor(feature),
       h("h2", null, "Phases"),
       phases.length
         ? h("ol", { class: "phases" }, phases.map(function (phase) { return phaseRow(phase, stepped.indexOf(phase) >= 0); }))
-        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list.")),
-      decisionsSection(feature)
+        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list."))
     ];
+  }
+
+  // The open tab stays chosen from feature to feature, so the owner can work through one kind across them.
+  var paneTab = "overview";
+
+  function paneSections(feature) {
+    var open = feature.open || {};
+    var sections = [
+      { id: "overview", title: "Overview", count: 0, body: function () { return overviewSection(feature); } },
+      { id: "review", title: "Review", count: open.waiting || 0, body: function () {
+        var parts = reviewSection(feature).filter(Boolean);
+        return parts.length ? parts : h("div", { class: "card state" }, h("p", null, "Nothing waiting on you for this feature."));
+      } }
+    ];
+    if ((feature.tests || []).length) {
+      sections.push({ id: "tests", title: "Tests", count: open.tests || 0, body: function () { return testsSectionFor(feature); } });
+    }
+    sections.push({ id: "decisions", title: "Decisions", count: (feature.decisions || []).length, body: function () {
+      return decisionsSection(feature) || h("div", { class: "card state" }, h("p", null, inline("No decisions yet. They show once `decisions.md` has dated entries.")));
+    } });
+    return sections;
+  }
+
+  function paneTabStrip(sections, shown) {
+    var strip = h("div", { class: "pane-tabs", role: "tablist", "aria-label": "Feature" }, sections.map(function (section) {
+      var selected = section === shown;
+      var button = h("button", { type: "button", class: "pane-tab", role: "tab", id: "pane-tab-" + section.id,
+        "aria-selected": selected ? "true" : "false", "aria-controls": "pane-panel", tabindex: selected ? "0" : "-1" },
+        section.title, section.count ? h("span", { class: "badge" + (section.id === "review" ? " warn" : "") }, String(section.count)) : null);
+      button.addEventListener("click", function () { choosePaneTab(section.id); });
+      return button;
+    }));
+    strip.addEventListener("keydown", function (event) {
+      var step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      var index = sections.indexOf(shown) + step;
+      var next = sections[(index + sections.length) % sections.length];
+      choosePaneTab(next.id);
+      var button = document.getElementById("pane-tab-" + next.id);
+      if (button) button.focus();
+    });
+    return strip;
+  }
+
+  function choosePaneTab(id) {
+    paneTab = id;
+    paintMail(false);
   }
 
   function queueOrder(features) {
@@ -1212,12 +1278,18 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     return ordered;
   }
 
+  function waitingBadge(feature) {
+    var waiting = (feature.open || {}).waiting || 0;
+    return waiting ? h("span", { class: "badge warn" }, waiting + " waiting on you") : h("span");
+  }
+
   function queueItem(feature, isOpen) {
     return h("a", { class: "item", href: "#features/" + encodeURIComponent(feature.name), "aria-current": isOpen ? "true" : null },
       h("div", { class: "item-title" }, h("span", null, feature.title || feature.name), h("span", null, feature.percent + "%")),
       meter(feature.percent, feature.status === "done"),
       h("div", { class: "item-preview" }, capitalised(plainText(feature.nextStep || feature.description || "No next step written yet."))),
-      h("div", { class: "item-note" }, h("span", null, shortDate(feature.updated)), h("span", { class: "branch" }, feature.isBranch ? "This branch" : "")));
+      h("div", { class: "item-note" }, h("span", null, shortDate(feature.updated)), waitingBadge(feature),
+        h("span", { class: "branch" }, feature.isBranch ? "This branch" : "")));
   }
 
   function chosenFeature(features, name) {
@@ -1249,7 +1321,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var reader = h("article", { class: "reader", id: "reader", tabindex: "-1", "aria-label": open.title || open.name }, featureReader(open));
     var queue = h("nav", { class: "queue", id: "queue", "aria-label": "Features" }, rows);
     queue.addEventListener("keydown", moveWithArrows);
-    reader.dataset.key = open.name;
+    reader.dataset.key = open.name + ":" + paneTab;
     return [queue, reader];
   }
 
@@ -1347,12 +1419,12 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       }) });
     }
     if (questions.length) {
-      groups.push({ title: "Questions for you, on the Review tab", count: questions.length, items: questions.map(function (question) {
+      groups.push({ title: "Questions for you, on the feature's page", count: questions.length, items: questions.map(function (question) {
         return { title: question.question || question.id, detail: "" };
       }) });
     }
     if (wording) {
-      groups.push({ title: "Wording to review, on the Review tab", count: wording,
+      groups.push({ title: "Wording to review, on the feature's page", count: wording,
         items: [{ title: plural(wording, "entry", "entries") + " not answered or not applied yet", detail: "" }] });
     }
     (feature.phases || []).forEach(function (phase) {
@@ -1595,27 +1667,29 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   var formSeq = 0;
 
+  function loadFeatures() {
+    return Promise.all([api("/api/features"), loadReview()]).then(function (results) {
+      cache.review = results[1];
+      return results[0];
+    });
+  }
+
   function loadReview() {
     return Promise.all([api("/api/questions"), api("/api/review")]).then(function (results) {
       return { questions: results[0] || [], wording: results[1] || [] };
     });
   }
 
-  // An answer changes the counts on the rail, the Review queue and the feature's pane, so all three are read again.
+  // An answer changes the counts on the rail, in the queue and in the feature's pane, so all are read again.
   // `focusKey` names the card that should take the focus once they are drawn again.
   function afterAnswer(focusKey) {
     toast("Answer saved");
     announce("Answer saved");
-    var scrollTop = window.scrollY;
     return Promise.all([api("/api/features"), loadReview()]).then(function (results) {
       cache.features = results[0];
       cache.review = results[1];
       drawTabs();
       if (currentTab === "features") paintMail(true);
-      else if (currentTab === "review") {
-        paintTab(cache.review);
-        window.scrollTo(0, scrollTop);
-      }
       focusAfterSave(focusKey);
     }, function (error) {
       toast(error.message);
@@ -1711,14 +1785,10 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       answer.note ? h("div", { class: "notes" }, "Note: ", answer.note) : null);
   }
 
-  // `where` is what heads the card: the feature's name on the Review tab, nothing in the feature's own pane.
-  function questionCard(feature, question, where, nextKey) {
+  function questionCard(feature, question, nextKey) {
     var answered = isAnswered(question);
-    var state = null;
-    if (answered) state = h("span", { class: "badge accent" }, "Answered");
-    else if (where) state = h("span", { class: "badge warn" }, "Waiting on you");
+    var state = answered ? h("span", { class: "badge accent" }, "Answered") : null;
     var facts = [
-      where ? h("span", { class: "badge outline" }, where) : null,
       h("span", { class: "test-id" }, question.id),
       question.phase ? h("span", null, "Phase " + question.phase) : null,
       question.asked ? h("span", null, "Asked " + shortDate(question.asked)) : null
@@ -1811,7 +1881,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
     return h("article", { class: "card entry" + (isAnswered(entry) ? " quiet" : ""), tabindex: "-1", "data-waiting": "w:" + feature + ":" + entry.id, "aria-label": "Wording: " + (entry.screen || "") + " " + (entry.place || "") },
       h("div", { class: "card-head" },
-        h("div", { class: "entry-where" }, h("span", { class: "badge outline" }, feature), h("span", { class: "kind" }, "Wording"),
+        h("div", { class: "entry-where" }, h("span", { class: "kind" }, "Wording"),
           h("strong", null, entry.screen || "Screen"), entry.place ? [h("span", { "aria-hidden": "true" }, "›"), h("span", null, entry.place)] : null),
         state),
       h("div", { class: "wording" },
@@ -1846,39 +1916,9 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     return h("div", { class: "stack" }, items.map(function (entry, index) {
       var next = items[index + 1] ? reviewKey(items[index + 1]) : null;
       return entry.kind === "question"
-        ? questionCard(entry.feature, entry.item, entry.feature, next)
+        ? questionCard(entry.feature, entry.item, next)
         : wordingCard(entry.feature, entry.item, next);
     }));
-  }
-
-  function renderReview(data) {
-    var all = reviewItems(data || {});
-    var head = pageHead("Waiting on you", "Questions Claude needs you to settle, and wording to keep, swap or rewrite. Answer here or in the terminal; Claude records each answer in the feature's decisions.");
-    if (!all.length) {
-      return [head, emptyView("Nothing waiting on you", [
-        "When Claude needs you to settle something, it asks in chat and lists it in `docs/features/<name>/questions.json`.",
-        "Wording a phase adds or changes is listed in `wording-review.json`. Both show here."])];
-    }
-
-    var waiting = all.filter(function (entry) { return !isAnswered(entry.item); });
-    var answered = all.filter(function (entry) {
-      if (!isAnswered(entry.item)) return false;
-      return entry.kind === "question" ? !entry.item.recordedOn : !entry.item.appliedOn;
-    });
-    var applied = all.filter(function (entry) { return entry.kind === "wording" && entry.item.appliedOn; });
-
-    return [
-      head,
-      h("section", { class: "block review-queue", style: "margin-top:0" },
-        h("h2", null, "To answer (" + waiting.length + ")"),
-        waiting.length ? reviewCards(waiting) : h("div", { class: "card state" }, h("p", null, "All answered. Nice."))),
-      answered.length ? h("section", { class: "block review-queue quiet-group" },
-        h("h2", null, "Answered — Claude will record these (" + answered.length + ")"),
-        h("p", { class: "block-lead" }, "Claude writes each into the feature's decisions, or applies the wording, in the next session. Change an answer until then."),
-        reviewCards(answered)) : null,
-      applied.length ? h("section", { class: "block review-queue" }, h("h2", null, "Applied wording (" + applied.length + ")"),
-        h("details", { class: "more" }, h("summary", null, "Show applied wording"), h("div", { style: "margin-top:12px" }, reviewCards(applied)))) : null
-    ];
   }
 
   // ---------------------------------------------------------------- Usage
@@ -2014,9 +2054,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   var BUILTIN = {
     guide: { path: "/api/guide", render: renderGuide },
-    features: { path: "/api/features", render: renderFeatures },
+    features: { load: loadFeatures, render: renderFeatures },
     tests: { path: "/api/tests", render: renderTests },
-    review: { load: loadReview, render: renderReview },
     todo: { load: loadTodo, render: renderTodo },
     changes: { path: "/api/changes", render: renderChanges },
     "not-started": { path: "/api/backlog", render: renderNotStarted },
@@ -2053,7 +2092,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     }
     if (tabId === "features") return String(features.length);
     if (tabId === "tests") return String(total("tests") || "");
-    if (tabId === "review") return String(total("waiting") || "");
     return "";
   }
 
@@ -2116,7 +2154,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   function refreshAll() {
     cache = {};
-    var features = api("/api/features").then(function (data) { cache.features = data; }, function () { /* the tab shows the error */ });
+    var features = loadFeatures().then(function (data) { cache.features = data; }, function () { /* the tab shows the error */ });
     Promise.all([features, loadCounted()]).then(function () { drawTabs(); route(); });
   }
 
@@ -2162,7 +2200,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
       drawMeta();
       return Promise.all([
         api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; }),
-        api("/api/features").then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ }),
+        loadFeatures().then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ }),
         loadCounted()
       ]);
     }).then(function () {
