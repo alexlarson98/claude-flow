@@ -20,6 +20,11 @@ import feature_status  # noqa: E402
 
 README = """# Leagues
 
+Friends compete on [picks](../x.md) with **paper**
+money.
+
+More about it.
+
 ## Phases
 
 - [x] **1. Leagues exist.** Create and join.
@@ -28,12 +33,15 @@ README = """# Leagues
       - [x] Reviewed
       - [x] Tested by hand (dropped by the owner)
       - [x] Shipped
-- [ ] **2. The week runs itself.** What the phase adds.
+- [ ] **2. The week runs itself.** What the phase adds,
+      over two lines.
       - [x] Designed
-      - [ ] Built
+      - [ ] **Built.** API first,
+            then the screens.
       - [ ] Reviewed
       - [ ] Tested by hand
       - [ ] Shipped
+- [ ] **3. Later**, with no steps yet.
 
 ## Notes
 
@@ -182,12 +190,53 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(leagues["currentPhase"], "2, the week runs itself.")
         self.assertEqual(leagues["nextStep"], "build the weekly job, then its tests.")
         self.assertEqual([(phase["title"], phase["done"]) for phase in leagues["phases"]],
-                         [("1. Leagues exist.", True), ("2. The week runs itself.", False)])
+                         [("1. Leagues exist.", True), ("2. The week runs itself.", False), ("3. Later", False)])
         self.assertEqual(leagues["phases"][0]["steps"][3],
-                         {"label": "Tested by hand (dropped by the owner)", "done": True})
+                         {"label": "Tested by hand", "done": True, "note": "dropped by the owner"})
         self.assertEqual([step["done"] for step in leagues["phases"][1]["steps"]],
                          [True, False, False, False, False])
         self.assertEqual(leagues["open"], {"reviews": 1, "tests": 1, "wording": 2})
+
+    def test_a_feature_reads_its_title_description_status_percent_date_and_branch(self):
+        _, features = self.request("GET", "/api/features")
+
+        leagues = features[0]
+        self.assertEqual(leagues["title"], "Leagues")
+        self.assertEqual(leagues["description"], "Friends compete on picks with paper money.")
+        self.assertEqual(leagues["status"], "in-progress")
+        self.assertEqual(leagues["percent"], 40)
+        self.assertEqual(leagues["updated"], "2026-12-05")
+        self.assertTrue(leagues["isBranch"])
+
+    def test_phases_carry_their_description_and_steps_their_note(self):
+        _, features = self.request("GET", "/api/features")
+
+        first, second, third = features[0]["phases"]
+        self.assertEqual(first["description"], "Create and join.")
+        self.assertEqual(second["description"], "What the phase adds, over two lines.")
+        self.assertEqual(second["steps"][1], {"label": "Built", "done": False, "note": "API first, then the screens."})
+        self.assertEqual(second["steps"][0]["note"], "")
+        self.assertEqual(third, {"title": "3. Later", "done": False, "description": "with no steps yet.", "steps": []})
+
+    def test_a_feature_lists_its_unticked_findings_and_incomplete_tests(self):
+        _, features = self.request("GET", "/api/features")
+
+        leagues = features[0]
+        self.assertEqual(leagues["reviews"], [{"kind": "Missing test", "text": "one"}])
+        self.assertEqual(leagues["tests"], [{"id": "t1", "title": "Joins", "steps": ["Click `Join`"],
+                                             "expect": "Joined", "group": "Phase 1"}])
+
+    def test_fonts_are_served_without_the_token_and_nothing_else_is(self):
+        status, font = self.request("GET", "/fonts/rubik-variable.woff2", token=False)
+        self.assertEqual(status, 200)
+        self.assertTrue(font.startswith(b"wOF2"))
+
+        status, _ = self.request("GET", "/fonts/../index.html", token=False)
+        self.assertEqual(status, 404)
+        status, _ = self.request("GET", "/fonts/..%2Findex.html", token=False)
+        self.assertEqual(status, 404)
+        status, error = self.request("GET", "/fonts.txt", token=False)
+        self.assertEqual((status, error["error"]), (403, "bad-token"))
 
     def test_completing_a_test_changes_only_its_line(self):
         path = self.feature_file("manual-tests.json")
@@ -371,6 +420,49 @@ class RepoTabIdTests(unittest.TestCase):
         self.assertEqual(ids, [("tests-2", "10-tests.md"), ("tests-3", "20-tests.html"), ("guide-2", "30-guide.md"),
                                ("notes", "notes.md")])
         self.assertEqual((second["title"], second["content"]), ("Second", "/repo-tab/20-tests.html"))
+
+
+class FeatureReaderTests(unittest.TestCase):
+    def test_a_readme_without_a_title_has_no_title_or_description(self):
+        self.assertIsNone(feature_files.readme_title("Text\n"))
+        self.assertEqual(feature_files.readme_description("Text\n"), "")
+
+    def test_a_feature_without_a_title_takes_its_folder_name_and_the_file_date(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(root, "docs/features/plain/README.md", "No title.\n\n## Phases\n\n- [ ] One\n")
+            write(root, "docs/features/plain/progress.md", "# Progress\n\n## Log\n\nNothing dated.\n")
+            os.utime(os.path.join(root, "docs/features/plain/progress.md"), (1795000000, 1795000000))
+            feature = board.feature_summary(root, "plain", "main")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+        self.assertEqual(feature["title"], "plain")
+        self.assertEqual(feature["updated"], date.fromtimestamp(1795000000).isoformat())
+        self.assertEqual(feature["status"], "not-started")
+        self.assertFalse(feature["isBranch"])
+        self.assertEqual(feature["tests"], [])
+        self.assertEqual(feature["phases"], [{"title": "One", "done": False, "description": "", "steps": []}])
+
+    def test_status_is_done_only_when_every_phase_is(self):
+        def phase(done, steps=()):
+            return {"done": done, "steps": [{"done": step} for step in steps]}
+
+        self.assertEqual(feature_files.feature_status([phase(True), phase(True)]), "done")
+        self.assertEqual(feature_files.feature_status([phase(True), phase(False)]), "in-progress")
+        self.assertEqual(feature_files.feature_status([phase(False, [True, False])]), "in-progress")
+        self.assertEqual(feature_files.feature_status([phase(False, [False])]), "not-started")
+        self.assertEqual(feature_files.feature_status([]), "not-started")
+
+    def test_the_newest_log_date_counts_in_any_of_the_log_styles(self):
+        progress = ("**Next step:** 2027-01-01 is not in the log.\n\n## Log\n\n### 2026-11-24\n\n"
+                    "- **2026-11-30:** bold.\n- 2026-11-28: plain.\n\n## Later\n\n- 2026-12-31: not the log.\n")
+        self.assertEqual(feature_files.last_logged(progress), "2026-11-30")
+        self.assertIsNone(feature_files.last_logged("# Progress\n"))
+
+    def test_a_finding_without_a_bold_kind_keeps_its_text(self):
+        reviews = "- [ ] plain finding\n  carried on.\n- [x] **Done.** gone\n"
+        self.assertEqual(feature_files.open_findings(reviews), [{"kind": "", "text": "plain finding carried on."}])
 
 
 class ByteOrderMarkTests(unittest.TestCase):

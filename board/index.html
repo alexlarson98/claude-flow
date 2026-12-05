@@ -3,169 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>flow board</title>
+<script>try { if (localStorage.getItem("flow-board-theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}</script>
 <script>window.FLOW_TOKEN = window.FLOW_TOKEN || "__FLOW_TOKEN__";</script>
 <style>
+@font-face {
+  font-family: "Rubik";
+  src: url("fonts/rubik-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+/* The dev tools board's colours. Dark unless the toggle chose light. */
 :root {
-  --bg: #f6f7f9;
+  color-scheme: dark;
+  --bg: #120d22;
+  --surface: #1b1530;
+  --raised: #261e42;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #f4f1fb;
+  --muted: #b3abcb;
+  --accent: #3563e9;
+  --accent-text: #6b93ff;
+  --accent-soft: rgba(76, 124, 255, 0.16);
+  --done: #3dcb82;
+  --on-done: #120d22;
+  --done-soft: rgba(61, 203, 130, 0.13);
+  --warn: #f2c14e;
+  --warn-soft: rgba(242, 193, 78, 0.11);
+  --bad: #ff8f8f;
+  --bad-soft: rgba(255, 107, 107, 0.13);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --mono: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f2f9;
   --surface: #ffffff;
-  --surface-2: #f1f2f5;
-  --border: #e1e3e8;
-  --border-strong: #c9ccd4;
-  --text: #1b1d22;
-  --muted: #555b67;
-  --accent: #4b45d6;
-  --accent-soft: #ecebfc;
-  --accent-text: #ffffff;
-  --ok: #17703a;
-  --ok-soft: #e4f4ea;
-  --warn: #8a5a00;
-  --warn-soft: #fdf1d8;
+  --raised: #ece8f5;
+  --line: rgba(24, 18, 43, 0.1);
+  --line-strong: rgba(24, 18, 43, 0.2);
+  --text: #18122b;
+  --muted: #5a5272;
+  --accent-text: #2f5ce0;
+  --accent-soft: rgba(76, 124, 255, 0.12);
+  --done: #157a47;
+  --on-done: #ffffff;
+  --done-soft: rgba(21, 122, 71, 0.1);
+  --warn: #8a6200;
+  --warn-soft: rgba(138, 98, 0, 0.09);
   --bad: #b42323;
-  --bad-soft: #fbe7e7;
-  --code-bg: #f1f2f5;
-  --focus: #4b45d6;
-  --radius: 10px;
-  --radius-sm: 6px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
+  --bad-soft: rgba(180, 35, 35, 0.08);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111215;
-    --surface: #1a1c20;
-    --surface-2: #22252a;
-    --border: #2d3036;
-    --border-strong: #41454d;
-    --text: #e7e8eb;
-    --muted: #a3a8b3;
-    --accent: #9a97ff;
-    --accent-soft: #26254a;
-    --accent-text: #111215;
-    --ok: #5fd68a;
-    --ok-soft: #173023;
-    --warn: #f2c25a;
-    --warn-soft: #36290f;
-    --bad: #ff8a8a;
-    --bad-soft: #3a1a1a;
-    --code-bg: #25282e;
-    --focus: #b3b1ff;
-  }
-}
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 html, body { margin: 0; }
 body {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.55 var(--font);
+  font: 15px/1.5 "Rubik", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-a { color: var(--accent); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
+h2 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent-text); }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
 code, pre, kbd { font-family: var(--mono); font-size: 0.88em; }
+code { padding: 1px 5px; border-radius: 4px; background: var(--raised); }
+.muted { color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Top bar and tabs */
-.topbar {
-  position: sticky; top: 0; z-index: 10;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border);
-}
-.topbar-inner { max-width: 1240px; margin: 0 auto; padding: 14px 24px 0; }
-.topbar-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; }
-.brand-mark {
-  width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--accent-text);
-  display: grid; place-items: center; font-size: 14px; font-weight: 700;
-}
-.brand-repo { color: var(--text); }
-.brand-sep { color: var(--muted); font-weight: 400; }
-.meta-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; align-items: center; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; white-space: nowrap;
-}
-.chip strong { color: var(--text); font-weight: 600; }
-.tabs { display: flex; gap: 2px; overflow-x: auto; margin-top: 10px; scrollbar-width: thin; }
+/* The rail */
+.rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; min-width: 0; }
+.wordmark { display: block; padding: 0 12px; color: var(--text); font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-decoration: none; }
+.wordmark span { color: var(--accent-text); }
+.repo-name { margin: 0 0 18px; padding: 0 12px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.tabs { display: flex; flex-direction: column; gap: 2px; }
 .tab {
-  padding: 10px 14px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 550;
-  border-bottom: 2px solid transparent; text-decoration: none; white-space: nowrap; cursor: pointer;
+  display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
+  color: var(--muted); font-weight: 500; text-decoration: none;
 }
 .tab:hover { color: var(--text); }
-.tab[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
-.tab .count {
-  margin-left: 6px; font-size: 12px; padding: 0 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn);
-}
+.tab[aria-current="page"] { background: var(--raised); color: var(--text); }
+.tab:focus-visible { outline-offset: -2px; }
+.count { font-weight: 400; color: var(--muted); }
+.rail-foot { margin-top: auto; display: grid; gap: 10px; padding: 0 12px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.rail-foot strong { color: var(--text); font-weight: 500; }
+.rail-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 
-/* Layout */
-main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; }
-main.wide { max-width: none; padding: 0; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-.page-head h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; }
-.page-head p { margin: 0; color: var(--muted); max-width: 70ch; }
-section.block { margin-top: 36px; }
-section.block > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; font-weight: 650; }
+/* Pages that are not the feature queue */
+main { min-width: 0; padding: 36px 40px 64px; }
+main:focus { outline: none; }
+main > * { max-width: 1120px; }
+main.wide { padding: 0; }
+main.wide > * { max-width: none; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.page-head h1 { margin-bottom: 6px; }
+.page-head p { color: var(--muted); max-width: 70ch; }
+section.block { margin-top: 40px; }
 section.block > .block-lead { margin: -6px 0 14px; color: var(--muted); }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
-.stack { display: grid; gap: 16px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.stack { display: grid; gap: 14px; }
 
-/* Cards */
-.card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px;
-  min-width: 0;
-}
-.card h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
+.card h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .card-sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
-.card-foot { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.card-foot { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 .badge {
-  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px;
-  border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; border: 1px solid transparent;
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; padding: 2px 10px;
+  border-radius: 99px; background: var(--raised); color: var(--muted); white-space: nowrap; border: 1px solid transparent;
 }
-.badge.accent { background: var(--accent-soft); color: var(--accent); }
-.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.accent { background: var(--accent-soft); color: var(--accent-text); }
+.badge.ok { background: var(--done-soft); color: var(--done); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.bad { background: var(--bad-soft); color: var(--bad); }
-.badge.outline { background: transparent; border-color: var(--border-strong); }
+.badge.outline { background: transparent; border-color: var(--line-strong); }
 
-/* Buttons */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600;
-  padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
-  background: var(--surface); color: var(--text); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; font: inherit; font-size: 14px;
+  font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg);
+  color: var(--text); cursor: pointer;
 }
-.btn:hover { border-color: var(--accent); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn.primary:hover { filter: brightness(1.08); }
-.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 5px 8px; }
-.btn.ghost:hover { color: var(--text); background: var(--surface-2); }
-.btn.small { font-size: 13px; padding: 4px 10px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--text); background: var(--raised); }
+.btn.small { min-height: 30px; font-size: 13px; padding: 0 10px; }
 .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
 
-/* Invoke names */
 .invoke { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .invoke code {
-  font-size: 15px; font-weight: 650; color: var(--accent); background: var(--accent-soft);
+  font-size: 15px; font-weight: 600; color: var(--accent-text); background: var(--accent-soft);
   padding: 3px 9px; border-radius: var(--radius-sm); overflow-wrap: anywhere;
 }
 
-/* Loading, errors, empty */
 .state { padding: 48px 24px; text-align: center; color: var(--muted); }
-.state h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.state h2 { color: var(--text); margin-bottom: 6px; }
 .state p { margin: 0 auto 6px; max-width: 54ch; }
-.state code { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; color: var(--text); }
 .state.card { border-style: dashed; }
 .error-box {
-  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); background: var(--bad-soft); color: var(--text);
-  border-radius: var(--radius); padding: 16px 18px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  border: 1px solid var(--bad); background: var(--bad-soft); color: var(--text); border-radius: var(--radius);
+  padding: 16px 18px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
 }
 .error-box strong { color: var(--bad); }
 .inline-error { color: var(--bad); font-size: 13px; }
 .spinner {
-  width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent);
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent-text);
   animation: spin 0.8s linear infinite; display: inline-block; flex: none;
 }
 .loading { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 64px 0; color: var(--muted); }
@@ -177,195 +168,258 @@ section.block > .block-lead { margin: -6px 0 14px; color: var(--muted); }
 .intro .card p { margin: 0 0 8px; }
 .start-list { margin: 0; padding-left: 20px; }
 .start-list li { margin: 6px 0; }
-.start-list code, .flow-step code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; }
 .lanes { display: grid; gap: 12px; grid-template-columns: 1fr 3fr 1fr; }
-.lane { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.lane h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; }
+.lane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.lane h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
 .flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
 .flow-step {
-  position: relative; background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 12px;
+  position: relative; background: var(--raised); border-radius: var(--radius-sm); padding: 8px 12px;
   font-size: 13.5px; line-height: 1.4; flex: 1 1 120px; min-width: 110px;
 }
-.flow-step strong { display: block; font-size: 14px; }
+.flow-step strong { display: block; font-size: 14px; font-weight: 600; }
 .flow-step span { color: var(--muted); }
 .flow-step.agent { background: var(--accent-soft); }
-.flow-step.agent strong { color: var(--accent); }
+.flow-step.agent strong { color: var(--accent-text); }
 .flow-step + .flow-step::before {
   content: "\2192"; position: absolute; left: -8px; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: 13px;
 }
 .lane.single .flow { flex-direction: column; }
-.lane.single .flow-step, .flow.column .flow-step { flex: none; }
+.lane.single .flow-step { flex: none; }
 .lane.single .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
-.part-card .desc { margin: 10px 0 0; color: var(--text); }
+.part-card .desc { margin: 10px 0 0; }
 .part-card .name { color: var(--muted); font-size: 13px; }
-details.more { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-details.more > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; list-style: none; }
+details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.more > summary { cursor: pointer; color: var(--accent-text); font-weight: 500; font-size: 14px; list-style: none; }
 details.more > summary::-webkit-details-marker { display: none; }
 details.more > summary::before { content: "\25B8"; display: inline-block; width: 1em; transition: transform 0.15s; }
 details.more[open] > summary::before { transform: rotate(90deg); }
 details.more > .md { margin-top: 10px; }
-.hook-card .event { font-family: var(--mono); font-weight: 650; }
+.hook-card .event { font-family: var(--mono); font-weight: 600; }
 .hook-card pre { margin: 8px 0 0; }
 
 /* Markdown */
 .md { overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
-.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { line-height: 1.3; margin: 1.4em 0 0.5em; font-weight: 650; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { line-height: 1.3; margin: 1.4em 0 0.5em; font-weight: 600; }
 .md h1 { font-size: 22px; } .md h2 { font-size: 18px; } .md h3 { font-size: 16px; } .md h4, .md h5, .md h6 { font-size: 15px; }
 .md p, .md ul, .md ol, .md blockquote, .md pre, .md .table-wrap { margin: 0 0 0.9em; }
 .md ul, .md ol { padding-left: 1.5em; }
 .md li { margin: 0.2em 0; }
 .md li > ul, .md li > ol { margin: 0.2em 0; }
 .md li.task { list-style: none; margin-left: -1.3em; }
-.md .tick { display: inline-grid; place-items: center; width: 1em; height: 1em; margin-right: 0.45em; border: 1.5px solid var(--border-strong); border-radius: 3px; font-size: 0.8em; vertical-align: -0.1em; }
-.md .tick.done { background: var(--ok); border-color: var(--ok); color: var(--surface); }
-.md code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
-.md pre, pre.code { background: var(--code-bg); padding: 12px 14px; border-radius: var(--radius-sm); overflow-x: auto; line-height: 1.45; }
+.md .tick { display: inline-grid; place-items: center; width: 1em; height: 1em; margin-right: 0.45em; border: 1.5px solid var(--line-strong); border-radius: 50%; font-size: 0.75em; vertical-align: -0.1em; }
+.md .tick.done { background: var(--done); border-color: var(--done); color: var(--on-done); }
+.md pre, pre.code { background: var(--raised); padding: 12px 14px; border-radius: var(--radius-sm); overflow-x: auto; line-height: 1.45; }
 .md pre code, pre.code code { background: none; padding: 0; }
-.md blockquote { border-left: 3px solid var(--border-strong); padding: 0 0 0 14px; color: var(--muted); }
-.md hr { border: 0; border-top: 1px solid var(--border); margin: 1.4em 0; }
+.md blockquote { border-left: 3px solid var(--line-strong); padding: 0 0 0 14px; color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { font-weight: 650; color: var(--muted); font-size: 13px; background: var(--surface-2); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; color: var(--muted); font-size: 13px; background: var(--raised); }
+td.num, th.num { text-align: right; }
 tr:last-child td { border-bottom: 0; }
 .table-card { padding: 0; overflow: hidden; }
-.table-card .table-wrap { margin: 0; }
 
-/* Features */
-.feature-card { display: flex; flex-direction: column; gap: 14px; }
-.feature-card h3 { font-size: 18px; }
-.next-step { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
-.label { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: block; margin-bottom: 2px; }
-.overall { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
-.bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
-.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
-.phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.phase { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
-.phase-title { font-size: 14px; min-width: 0; }
-.phase.done .phase-title { color: var(--muted); }
-.phase-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ticks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); gap: 4px; list-style: none; margin: 0; padding: 0; }
-.ticks li { height: 8px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
-.ticks li.done { background: var(--accent); border-color: var(--accent); }
-.phase.done .ticks li.done { background: var(--ok); border-color: var(--ok); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
-.legend span { display: inline-flex; gap: 5px; align-items: center; }
-.legend i { width: 10px; height: 8px; border-radius: 2px; background: var(--accent); display: inline-block; }
-.legend i.ok { background: var(--ok); }
-.legend i.todo { background: var(--surface-2); border: 1px solid var(--border-strong); }
+/* Features: a queue on the left, the open feature on the right, each scrolling by itself. */
+main.mail { padding: 0; height: 100dvh; display: grid; grid-template-columns: 360px minmax(0, 1fr); }
+main.mail > * { max-width: none; }
+.queue { overflow-y: auto; background: var(--surface); border-inline: 1px solid var(--line); }
+.group { margin: 0; padding: 20px 20px 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.item { display: block; padding: 14px 20px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.item:hover { background: var(--accent-soft); }
+.item[aria-current] { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent-text); }
+.item:focus-visible { outline-offset: -2px; border-radius: 0; }
+.item-title { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.item-title span:last-child { flex: none; }
+.item-preview {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--muted); font-size: 14px; overflow-wrap: anywhere;
+}
+.item-note { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.branch { color: var(--accent-text); font-weight: 500; }
 
-/* Tests */
-.feature-section { margin-top: 36px; }
+.meter { height: 6px; margin: 8px 0; border-radius: 99px; background: var(--line-strong); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent-text); }
+.meter.done i { background: var(--done); }
+.reader .meter { height: 10px; margin: 20px 0 28px; }
+
+.reader { overflow-y: auto; padding: 36px 40px 64px; overflow-wrap: anywhere; }
+.reader:focus { outline: none; }
+.reader > * { max-width: 760px; }
+.back { display: none; }
+.headline { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.headline p { margin-top: 8px; color: var(--muted); }
+.percent { flex: none; font-size: 48px; line-height: 1; font-weight: 700; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.next-step { margin-bottom: 32px; padding: 16px 20px; border-radius: var(--radius); background: var(--accent-soft); }
+.next-step h2 { margin-bottom: 4px; color: var(--accent-text); font-size: 15px; }
+.reader section { margin-bottom: 32px; }
+.findings h2 { color: var(--warn); }
+.wording-note { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px; border-radius: var(--radius); background: var(--warn-soft); }
+.wording-note h2 { margin: 0; color: var(--warn); font-size: 15px; }
+.wording-note a { font-weight: 500; }
+
+.todos { margin: 0; padding: 0; list-style: none; }
+.todos > li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.todos > li > div { min-width: 0; flex: 1; }
+.todos .mark { width: 18px; height: 18px; margin-top: 2px; font-size: 10px; }
+.todo-title { font-weight: 600; }
+
+.test-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.test-head .muted { font-size: 13px; }
+.test-steps { margin: 8px 0 0; padding-left: 20px; }
+.test-steps li { margin: 2px 0; }
+.expect { margin-top: 8px; color: var(--muted); }
+.expect strong { color: var(--text); font-weight: 500; }
+.test-done .todo-title { color: var(--muted); text-decoration: line-through; }
+.test-done > .mark { border-color: var(--done); background: var(--done); color: var(--on-done); }
+.test-done > .mark::before { content: "\2713"; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; font-weight: 500; font-size: 14px; user-select: none; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--done); margin: 0; cursor: pointer; }
+
+/* Phases run down a line, so what is done and what is left reads at a glance. */
+.phases { margin: 0; padding: 0; list-style: none; }
+.phase { position: relative; padding: 0 0 28px 40px; }
+.phase::before { content: ""; position: absolute; left: 11px; top: 28px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--line-strong); }
+.phase:last-child::before { display: none; }
+.phase.done::before { background: var(--done); }
+.phase > .mark { position: absolute; left: 0; top: 0; }
+.phase-title { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 600; }
+.phase-title span:last-child { flex: none; color: var(--muted); font-size: 14px; font-weight: 400; }
+.phase.started .phase-title span:last-child { color: var(--accent-text); }
+.phase.done .phase-title span:last-child { color: var(--done); }
+.phase > p { color: var(--muted); }
+
+.mark { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 2px solid var(--line-strong); border-radius: 50%; font-size: 13px; font-weight: 700; }
+.started > .mark { border-color: var(--accent-text); }
+.done > .mark { border-color: var(--done); background: var(--done); color: var(--on-done); }
+.done > .mark::before { content: "\2713"; }
+
+.step-list { margin: 12px 0 0; padding: 4px 16px; border-radius: var(--radius); background: var(--surface); list-style: none; }
+.step-list li { display: grid; grid-template-columns: 18px 8em minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 14px; }
+.step-list li + li { border-top: 1px solid var(--line); }
+.step-list .mark { width: 18px; height: 18px; margin-top: 1px; font-size: 10px; }
+.step-list li > span:last-child { color: var(--muted); }
+
+/* Manual tests tab */
+.feature-section { margin-top: 40px; }
 .feature-section:first-of-type { margin-top: 0; }
 .feature-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.feature-section-head h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.feature-section-head h2 { margin: 0; font-size: 20px; }
 .progress-inline { display: flex; align-items: center; gap: 10px; min-width: 220px; font-size: 13px; color: var(--muted); }
+.progress-inline .meter { flex: 1; margin: 0; }
+.label { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .note-list { margin: 0; padding-left: 20px; }
 .note-list li { margin: 4px 0; }
-.group-title { font-size: 15px; font-weight: 650; margin: 22px 0 10px; }
-.test-card { padding: 16px 18px; }
-.test-card.completed { background: var(--surface-2); padding: 0; }
+.group-title { font-size: 15px; font-weight: 600; margin: 22px 0 10px; }
+.test-card.completed { background: transparent; padding: 0; }
 .test-card.completed > summary { padding: 12px 18px; cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; list-style: none; }
 .test-card.completed > summary::-webkit-details-marker { display: none; }
-.test-card.completed > summary .title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.test-card.completed > summary .title { color: var(--muted); text-decoration: line-through; }
 .test-card.completed > .test-body { padding: 0 18px 16px; }
 .test-id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .test-why { color: var(--muted); margin: 6px 0 0; font-size: 14px; }
-.steps { margin: 12px 0 0; padding-left: 22px; }
-.steps li { margin: 4px 0; }
-.steps code, .expect code, .entry code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
-.expect { margin-top: 12px; padding: 10px 12px; background: var(--ok-soft); border-radius: var(--radius-sm); }
-.expect .label { color: var(--ok); }
-.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 14px; user-select: none; }
-.toggle input { width: 18px; height: 18px; accent-color: var(--ok); margin: 0; cursor: pointer; }
+.test-card .expect { margin-top: 12px; padding: 10px 12px; background: var(--done-soft); border-radius: var(--radius-sm); color: var(--text); }
+.test-card .expect .label { color: var(--done); }
 
-/* Review */
+/* Wording tab */
 .entry { display: grid; gap: 12px; }
 .entry-where { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--muted); }
-.entry-where strong { color: var(--text); }
+.entry-where strong { color: var(--text); font-weight: 600; }
 .wording { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.quote { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); }
-.quote.current { border-color: var(--accent); }
-.quote p { margin: 0; white-space: pre-wrap; font-size: 15px; }
+.quote { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--bg); }
+.quote.current { border-color: var(--accent-text); }
+.quote p { white-space: pre-wrap; }
 .notes { font-size: 14px; color: var(--muted); }
-.files { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
-.files code { font-size: 12px; }
+.files { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 fieldset.choices { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-fieldset.choices legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+fieldset.choices legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .choice { position: relative; }
 .choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.choice span {
-  display: inline-block; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px;
-  font-size: 14px; font-weight: 550; background: var(--surface);
-}
-.choice input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.choice input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.choice span { display: inline-block; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: 99px; font-size: 14px; font-weight: 500; background: var(--bg); }
+.choice input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.choice input:focus-visible + span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 textarea, input[type="text"] {
-  width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); resize: vertical;
+  width: 100%; font: inherit; font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); resize: vertical;
 }
-.answer-line { font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.answer-line { font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--raised); }
 .form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* Usage */
 .figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.figure .value { font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin-top: 4px; }
-.figure.hero { border-color: var(--accent); }
-.figure.hero .value { font-size: 48px; color: var(--accent); }
+.figure .value { font-size: 30px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
+.figure.hero { background: var(--accent-soft); border-color: transparent; }
+.figure.hero .value { font-size: 48px; color: var(--accent-text); }
 .figure .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
 /* Actions */
 .actions { display: grid; gap: 12px; }
 .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.output { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
-.output-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
-.output pre { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; background: var(--code-bg); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.output { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.output-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.output pre { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; background: var(--raised); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Repo tabs */
-.repo-frame { display: block; width: 100%; border: 0; height: calc(100vh - var(--topbar-h, 110px)); background: var(--surface); }
-.repo-actions { padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.repo-frame { display: block; width: 100%; border: 0; height: 100dvh; background: var(--surface); }
+.repo-actions { padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
 
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
-  padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 50;
+  padding: 9px 16px; border-radius: 99px; font-size: 14px; font-weight: 500; z-index: 50;
 }
 
-@media (max-width: 960px) {
-  .intro { grid-template-columns: 1fr; }
-  .lanes { grid-template-columns: 1fr; }
-  .lane.single .flow { flex-direction: row; }
-  .lane.single .flow-step { flex: 1 1 120px; }
-  .lane.single .flow-step + .flow-step::before { content: "\2192"; left: -8px; top: 50%; }
+@media (min-width: 821px) and (max-width: 1100px) {
+  body { grid-template-columns: 168px minmax(0, 1fr); }
+  main.mail { grid-template-columns: 280px minmax(0, 1fr); }
+  .reader { padding: 28px 24px 48px; }
+  main { padding: 28px 24px 48px; }
+  .intro, .lanes { grid-template-columns: 1fr; }
 }
-@media (max-width: 600px) {
-  body { font-size: 14.5px; }
-  .topbar-inner { padding: 10px 14px 0; }
-  main { padding: 20px 14px 48px; }
-  .meta-chips { margin-left: 0; width: 100%; }
+
+/* On a phone the rail runs across the top, and the queue and the open feature take turns. */
+@media (max-width: 820px) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rail { position: sticky; z-index: 10; height: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .wordmark { padding: 0 8px 0 4px; font-size: 18px; }
+  .repo-name, .rail-foot .where, .count { display: none; }
+  .tabs { flex-direction: row; }
+  .tab { flex: none; padding: 8px; font-size: 14px; }
+  .rail-foot { margin: 0 0 0 auto; padding: 0; }
+  .rail-buttons { flex-wrap: nowrap; }
+  main { padding: 20px 16px 48px; }
+  main.mail { height: auto; grid-template-columns: minmax(0, 1fr); }
+  .queue { border: none; }
+  .reader { padding: 16px 16px 48px; }
+  main.mail:not(.reading) .reader, main.mail.reading .queue { display: none; }
+  .back { display: inline-block; padding: 8px 0 16px; color: var(--accent-text); text-decoration: none; }
+  .percent { font-size: 36px; }
+  .step-list li { grid-template-columns: 18px minmax(0, 1fr); }
+  .step-list li > span:last-child:not(:nth-child(2)) { grid-column: 2; }
+  .intro, .lanes { grid-template-columns: 1fr; }
   .grid { grid-template-columns: 1fr; }
-  .card { padding: 14px 15px; }
   .flow { flex-direction: column; }
   .flow-step { flex: none; }
-  .flow-step + .flow-step::before, .lane.single .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
-  .lane.single .flow { flex-direction: column; }
-  .lane.single .flow-step { flex: none; }
+  .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
   .figure.hero .value { font-size: 40px; }
 }
 </style>
 </head>
 <body>
-<header class="topbar" id="topbar">
-  <div class="topbar-inner">
-    <div class="topbar-row">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">f</span><span>flow</span><span class="brand-sep">/</span><span class="brand-repo" id="repo-name">board</span></div>
-      <div class="meta-chips" id="meta-chips"></div>
+<nav class="rail" id="rail" aria-label="Board">
+  <a class="wordmark" href="#features">flow<span>board</span></a>
+  <p class="repo-name" id="repo-name"></p>
+  <div class="tabs" id="tabs"></div>
+  <div class="rail-foot">
+    <div class="where" id="where" role="status">Loading</div>
+    <div class="rail-buttons">
+      <button class="btn ghost small" type="button" id="refresh" title="Read the files again">Refresh</button>
+      <button class="btn ghost small" type="button" id="theme"></button>
     </div>
-    <nav class="tabs" id="tabs" aria-label="Board sections"></nav>
   </div>
-</header>
+</nav>
 <main id="main" tabindex="-1"><div class="loading" role="status"><span class="spinner"></span>Loading the board…</div></main>
 <div id="live" class="visually-hidden" aria-live="polite"></div>
 
@@ -687,8 +741,8 @@ textarea, input[type="text"] {
 
   function bar(fraction, label) {
     var percent = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
-    return h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(percent), "aria-label": label || "Progress" },
-      h("span", { style: "width:" + percent + "%" }));
+    return h("div", { class: "meter" + (percent === 100 ? " done" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(percent), "aria-label": label || "Progress" },
+      h("i", { style: "width:" + percent + "%" }));
   }
 
   function plural(count, one, many) { return count + " " + (count === 1 ? one : many); }
@@ -837,79 +891,245 @@ textarea, input[type="text"] {
 
   // ---------------------------------------------------------------- Features
 
-  function openBadges(open) {
-    open = open || {};
-    var reviews = open.reviews || 0;
-    var tests = open.tests || 0;
-    var wording = open.wording || 0;
-    if (!reviews && !tests && !wording) return [h("span", { class: "badge ok" }, "Nothing open")];
-    var badges = [];
-    if (reviews) badges.push(h("span", { class: "badge warn" }, plural(reviews, "review finding", "review findings")));
-    if (tests) badges.push(h("span", { class: "badge warn" }, plural(tests, "test to run", "tests to run")));
-    if (wording) badges.push(h("span", { class: "badge warn" }, plural(wording, "wording entry", "wording entries")));
-    return badges;
+  var STATUS_GROUPS = [["in-progress", "In progress"], ["done", "Done"], ["not-started", "Not started"]];
+  var openedFeature = null;
+
+  function plainText(text) {
+    return String(text || "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "");
   }
 
-  function phaseRow(phase) {
+  function capitalised(text) {
+    text = String(text || "");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function shortDate(isoDate) {
+    if (!isoDate) return "";
+    return new Date(isoDate + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  function meter(percent, done, label) {
+    return h("div", { class: "meter" + (done ? " done" : ""), role: "img", "aria-label": (label ? label + ": " : "") + percent + "% done" },
+      h("i", { style: "width:" + percent + "%" }));
+  }
+
+  function mark(done) {
+    return h("span", { class: "mark", role: "img", "aria-label": done ? "Done" : "Not done" });
+  }
+
+  function phaseProgress(phase) {
+    if (phase.done) return 1;
     var steps = phase.steps || [];
-    var doneCount = steps.filter(function (step) { return step.done; }).length;
-    var complete = phase.done || (steps.length > 0 && doneCount === steps.length);
-    if (!steps.length) {
-      return h("li", { class: "phase" + (complete ? " done" : "") },
-        h("div", { class: "phase-title" }, complete ? "✓ " : null, inline(phase.title)));
-    }
-    var ticks = h("ol", { class: "ticks", style: "--n:" + Math.max(steps.length, 1), "aria-label": doneCount + " of " + steps.length + " steps done" },
-      steps.map(function (step) {
-        return h("li", { class: step.done ? "done" : null, title: step.label + (step.done ? " (done)" : " (not yet)") },
-          h("span", { class: "visually-hidden" }, step.label + (step.done ? ", done" : ", not yet")));
-      }));
-    return h("li", { class: "phase" + (complete ? " done" : "") },
-      h("div", { class: "phase-title" }, complete ? "✓ " : null, inline(phase.title)),
-      h("div", { class: "phase-count" }, doneCount + "/" + steps.length),
-      ticks);
+    if (!steps.length) return 0;
+    return steps.filter(function (step) { return step.done; }).length / steps.length;
   }
 
-  function featureCard(feature) {
-    var phases = feature.phases || [];
-    // A phase written before the five steps existed has no step boxes: it counts as one unit, done or not.
-    var allSteps = [];
-    phases.forEach(function (phase) {
-      var steps = phase.steps || [];
-      allSteps = allSteps.concat(steps.length ? steps : [{ done: phase.done }]);
+  function phaseState(phase) {
+    var progress = phaseProgress(phase);
+    if (progress === 1) return { className: "done", label: "Done" };
+    if (progress > 0) return { className: "started", label: "In progress" };
+    return { className: "", label: "Not started" };
+  }
+
+  function phaseTitle(title) {
+    return String(title || "").replace(/[.:]\s*$/, "");
+  }
+
+  // The steps show for each phase under way, or for the next one when none is.
+  function phasesWithSteps(phases) {
+    var shown = phases.filter(function (phase) {
+      var progress = phaseProgress(phase);
+      return (phase.steps || []).length && progress > 0 && progress < 1;
     });
-    var doneSteps = allSteps.filter(function (step) { return step.done; }).length;
-    var fraction = allSteps.length ? doneSteps / allSteps.length : 0;
-    var hasSteps = phases.some(function (phase) { return (phase.steps || []).length; });
-    var progressText = hasSteps
-      ? doneSteps + " of " + allSteps.length + " steps"
-      : doneSteps + " of " + phases.length + " phases";
-    return h("article", { class: "card feature-card" },
-      h("div", { class: "card-head" },
-        h("div", null, h("h3", null, feature.name),
-          feature.currentPhase ? h("div", { class: "card-sub" }, "Phase ", inline(feature.currentPhase)) : null),
-        h("span", { class: "badge accent" }, Math.round(fraction * 100) + "%")),
-      h("div", { class: "next-step" }, h("span", { class: "label" }, "Next step"),
-        feature.nextStep ? h("div", null, inline(feature.nextStep)) : h("div", { class: "notes" }, "Not written yet in progress.md.")),
-      phases.length
-        ? h("div", null, h("div", { class: "overall", style: "margin-bottom:10px" }, h("span", null, progressText), bar(fraction, feature.name + " progress")),
-            h("ol", { class: "phases" }, phases.map(phaseRow)))
-        : h("div", { class: "notes" }, "No phases yet. They appear once the plan's README has a ## Phases list."),
-      h("div", { class: "card-foot" }, openBadges(feature.open)));
+    if (shown.length) return shown;
+    var next = phases.filter(function (phase) { return phaseProgress(phase) < 1; })[0];
+    return next && (next.steps || []).length ? [next] : [];
   }
 
-  function renderFeatures(data) {
-    var legend = h("div", { class: "legend", "aria-hidden": "true" },
-      h("span", null, "Each bar is one phase: Designed · Built · Reviewed · Tested by hand · Shipped"),
-      h("span", null, h("i"), "done"), h("span", null, h("i", { class: "ok" }), "phase finished"), h("span", null, h("i", { class: "todo" }), "to do"));
+  function phaseRow(phase, showSteps) {
+    var state = phaseState(phase);
+    var row = h("li", { class: "phase " + state.className }, mark(state.className === "done"),
+      h("div", { class: "phase-title" }, h("span", null, inline(phaseTitle(phase.title))), h("span", null, state.label)));
+    if (phase.description) row.appendChild(h("p", null, inline(phase.description)));
+    if (showSteps) {
+      row.appendChild(h("ul", { class: "step-list", "aria-label": "Steps" }, phase.steps.map(function (step) {
+        return h("li", { class: step.done ? "done" : null }, mark(step.done), h("span", null, step.label), h("span", null, inline(step.note || "")));
+      })));
+    }
+    return row;
+  }
+
+  function findingsSection(feature) {
+    var findings = feature.reviews || [];
+    if (!findings.length) return null;
+    return h("section", { class: "findings" }, h("h2", null, "Review findings to settle (" + findings.length + ")"),
+      h("ul", { class: "todos" }, findings.map(function (finding) {
+        return h("li", null, mark(false), h("div", null,
+          finding.kind ? h("div", { class: "todo-title" }, inline(finding.kind)) : null,
+          h("p", { class: finding.kind ? "muted" : null }, inline(finding.text))));
+      })));
+  }
+
+  function testRow(feature, test) {
+    var done = !!test.completedOn;
+    var checkbox = h("input", { type: "checkbox" });
+    checkbox.checked = done;
+    var errorSlot = h("span", { class: "inline-error", role: "alert" });
+    checkbox.addEventListener("change", function () {
+      var wanted = checkbox.checked;
+      checkbox.disabled = true;
+      errorSlot.textContent = "";
+      api("/api/tests/complete", { feature: feature.name, id: test.id, done: wanted }).then(function (plan) {
+        var saved = allTests(plan).filter(function (item) { return item.id === test.id; })[0];
+        test.completedOn = saved ? saved.completedOn : null;
+        feature.open.tests = allTests(plan).filter(function (item) { return !item.completedOn; }).length;
+        delete cache.tests;
+        drawTabs();
+        paintFeatures(true);
+        announce(wanted ? "Marked complete" : "Marked not complete");
+      }, function (error) {
+        checkbox.checked = !wanted;
+        checkbox.disabled = false;
+        errorSlot.textContent = error.message;
+      });
+    });
+    return h("li", { class: done ? "test-done" : null }, mark(done), h("div", null,
+      h("div", { class: "test-head" }, h("span", { class: "todo-title" }, inline(test.title)), h("span", { class: "muted" }, test.group || "")),
+      (test.steps || []).length ? h("ol", { class: "test-steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
+      test.expect ? h("p", { class: "expect" }, h("strong", null, "Expect: "), inline(test.expect)) : null,
+      h("label", { class: "toggle" }, checkbox, "Complete"), " ", errorSlot));
+  }
+
+  function testsSectionFor(feature) {
+    var tests = feature.tests || [];
+    if (!tests.length) return null;
+    var left = tests.filter(function (test) { return !test.completedOn; }).length;
+    return h("section", null, h("h2", null, "Manual tests to complete (" + left + ")"),
+      h("ul", { class: "todos" }, tests.map(function (test) { return testRow(feature, test); })));
+  }
+
+  function wordingSection(feature) {
+    var waiting = (feature.open || {}).wording || 0;
+    if (!waiting) return null;
+    var reviewOn = meta.tabs.some(function (tab) { return tab.id === "review"; });
+    return h("section", { class: "wording-note" },
+      h("h2", null, "Wording to settle (" + waiting + ")"),
+      reviewOn ? h("a", { href: "#review" }, "Answer it on the Wording tab →")
+        : h("span", { class: "muted" }, inline("Listed in `wording-review.json`")));
+  }
+
+  function featureReader(feature) {
+    var phases = feature.phases || [];
+    var stepped = phasesWithSteps(phases);
+    return [
+      h("a", { class: "back", href: "#features" }, "← All features"),
+      h("header", { class: "headline" },
+        h("div", null, h("h1", null, feature.title || feature.name), feature.description ? h("p", null, feature.description) : null,
+          h("div", { class: "facts" },
+            feature.currentPhase ? h("span", null, "Phase " + plainText(feature.currentPhase).replace(/\..*$/, "")) : null,
+            feature.updated ? h("span", null, "Updated " + shortDate(feature.updated)) : null,
+            feature.isBranch ? h("span", { class: "branch" }, "This branch") : null,
+            h("span", null, "docs/features/" + feature.name + "/"))),
+        h("span", { class: "percent" }, feature.percent + "%")),
+      meter(feature.percent, feature.status === "done", feature.title),
+      feature.nextStep ? h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))) : null,
+      findingsSection(feature),
+      testsSectionFor(feature),
+      wordingSection(feature),
+      h("h2", null, "Phases"),
+      phases.length
+        ? h("ol", { class: "phases" }, phases.map(function (phase) { return phaseRow(phase, stepped.indexOf(phase) >= 0); }))
+        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list."))
+    ];
+  }
+
+  function queueOrder(features) {
+    var ordered = [];
+    STATUS_GROUPS.forEach(function (group) {
+      var items = features.filter(function (feature) { return feature.status === group[0]; });
+      items.sort(function (a, b) {
+        if (a.isBranch !== b.isBranch) return a.isBranch ? -1 : 1;
+        return String(b.updated || "").localeCompare(String(a.updated || "")) || String(a.title).localeCompare(String(b.title));
+      });
+      items.forEach(function (feature) { ordered.push({ group: group[1], feature: feature }); });
+    });
+    return ordered;
+  }
+
+  function queueItem(feature, isOpen) {
+    return h("a", { class: "item", href: "#features/" + encodeURIComponent(feature.name), "aria-current": isOpen ? "true" : null },
+      h("div", { class: "item-title" }, h("span", null, feature.title || feature.name), h("span", null, feature.percent + "%")),
+      meter(feature.percent, feature.status === "done"),
+      h("div", { class: "item-preview" }, capitalised(plainText(feature.nextStep || feature.description || "No next step written yet."))),
+      h("div", { class: "item-note" }, h("span", null, shortDate(feature.updated)), h("span", { class: "branch" }, feature.isBranch ? "This branch" : "")));
+  }
+
+  function chosenFeature(features, name) {
+    var named = features.filter(function (feature) { return feature.name === name; })[0];
+    if (named) return named;
+    return features.filter(function (feature) { return feature.isBranch; })[0]
+      || features.filter(function (feature) { return feature.status === "in-progress"; })[0]
+      || queueOrder(features)[0].feature;
+  }
+
+  function renderFeatures(data, sub) {
     if (!data || !data.length) {
       return [pageHead("Features", null), emptyView("No features yet", [
         "Run `/flow:feature` in Claude Code to start one. Claude plans it with you, then builds it one phase per session.",
         "Each feature gets a folder in `docs/features/<name>/`, and shows up here."])];
     }
-    return [
-      pageHead("Features", "Each feature from `docs/features/`, its phases and what is still open.", legend),
-      h("div", { class: "grid" }, data.map(featureCard))
-    ];
+    var open = chosenFeature(data, sub);
+    var rows = [];
+    var group = null;
+    queueOrder(data).forEach(function (entry) {
+      if (entry.group !== group) {
+        group = entry.group;
+        rows.push(h("h2", { class: "group" }, group));
+      }
+      rows.push(queueItem(entry.feature, entry.feature === open));
+    });
+    mainEl.classList.add("mail");
+    mainEl.classList.toggle("reading", !!sub && open.name === sub);
+    var reader = h("article", { class: "reader", id: "reader", tabindex: "-1", "aria-label": open.title || open.name }, featureReader(open));
+    var queue = h("nav", { class: "queue", id: "queue", "aria-label": "Features" }, rows);
+    queue.addEventListener("keydown", moveWithArrows);
+    reader.dataset.feature = open.name;
+    return [queue, reader];
+  }
+
+  // Draws the Features tab again from the cache, keeping where the queue and the open feature were scrolled.
+  function paintFeatures(keepReaderScroll) {
+    var oldQueue = document.getElementById("queue");
+    var oldReader = document.getElementById("reader");
+    var queueTop = oldQueue ? oldQueue.scrollTop : 0;
+    var readerTop = oldReader ? oldReader.scrollTop : 0;
+    var oldFeature = oldReader ? oldReader.dataset.feature : null;
+    var hadQueueFocus = oldQueue && oldQueue.contains(document.activeElement);
+    paintTab(cache.features);
+    var queue = document.getElementById("queue");
+    var reader = document.getElementById("reader");
+    if (queue) queue.scrollTop = queueTop;
+    if (reader && (keepReaderScroll || reader.dataset.feature === oldFeature)) reader.scrollTop = readerTop;
+    if (queue && hadQueueFocus) {
+      var current = queue.querySelector("[aria-current]");
+      if (current) current.focus();
+    }
+  }
+
+  function moveWithArrows(event) {
+    var step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#queue .item"));
+    var index = rows.indexOf(document.activeElement);
+    if (index < 0) index = rows.findIndex(function (row) { return row.hasAttribute("aria-current"); });
+    var next = rows[index + step];
+    event.preventDefault();
+    if (next) {
+      history.replaceState(null, "", next.getAttribute("href"));
+      route();
+      var current = document.querySelector("#queue [aria-current]");
+      if (current) current.focus();
+    }
   }
 
   // ---------------------------------------------------------------- Tests
@@ -945,7 +1165,7 @@ textarea, input[type="text"] {
       : null;
     var body = [
       test.why ? h("p", { class: "test-why" }, inline(test.why)) : null,
-      (test.steps || []).length ? h("ol", { class: "steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
+      (test.steps || []).length ? h("ol", { class: "test-steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
       test.expect ? h("div", { class: "expect" }, h("span", { class: "label" }, "Expect"), h("div", null, inline(test.expect))) : null,
       buttons,
       h("div", { class: "card-foot" }, toggle, errorSlot)
@@ -965,6 +1185,7 @@ textarea, input[type="text"] {
     var section = h("section", { class: "feature-section" });
     function draw(plan) {
       entry.plan = plan;
+      delete cache.features;  // its detail pane lists the tests still to complete
       var tests = allTests(plan);
       var doneCount = tests.filter(function (test) { return test.completedOn; }).length;
       clear(section);
@@ -1269,6 +1490,7 @@ textarea, input[type="text"] {
     review: { path: "/api/review", render: renderReview },
     usage: { path: "/api/usage", render: renderUsage }
   };
+  var currentSub = null;
 
   function tabSpec(tab) {
     if (tab.kind === "builtin" && BUILTIN[tab.id]) return BUILTIN[tab.id];
@@ -1278,73 +1500,125 @@ textarea, input[type="text"] {
     };
   }
 
+  function findTab(tabId) {
+    return meta.tabs.filter(function (tab) { return tab.id === tabId; })[0] || meta.tabs[0];
+  }
+
+  // The counts come from /api/features, which every tab's numbers can be read from.
+  function tabCount(tabId) {
+    var features = cache.features;
+    if (!features) return "";
+    function total(key) {
+      return features.reduce(function (sum, feature) { return sum + ((feature.open || {})[key] || 0); }, 0);
+    }
+    if (tabId === "features") return String(features.length);
+    if (tabId === "tests") return String(total("tests") || "");
+    if (tabId === "review") return String(total("wording") || "");
+    return "";
+  }
+
   function drawTabs() {
     clear(tabsEl);
     meta.tabs.forEach(function (tab) {
-      var link = h("a", { class: "tab", href: "#" + encodeURIComponent(tab.id), "aria-current": tab.id === currentTab ? "page" : null }, tab.title || tab.id);
-      tabsEl.appendChild(link);
+      tabsEl.appendChild(h("a", { class: "tab", href: "#" + encodeURIComponent(tab.id), "aria-current": tab.id === currentTab ? "page" : null },
+        h("span", null, tab.title || tab.id), h("span", { class: "count" }, tabCount(tab.id))));
     });
   }
 
-  function show(tabId, refresh) {
-    var tab = meta.tabs.filter(function (t) { return t.id === tabId; })[0] || meta.tabs[0];
+  function paintTab(data) {
+    mainEl.className = "";
+    clear(mainEl);
+    add(mainEl, tabSpec(findTab(currentTab)).render(data, currentSub));
+  }
+
+  function show(tabId, sub, refresh) {
+    var tab = findTab(tabId);
+    var sameTab = currentTab === tab.id;
     currentTab = tab.id;
+    currentSub = sub || null;
     drawTabs();
     document.title = (tab.title || tab.id) + " · " + (meta.repo || "flow board");
-    var spec = tabSpec(tab);
-    mainEl.classList.remove("wide");
     if (refresh) delete cache[tab.id];
 
-    function paint(data) {
-      if (currentTab !== tab.id) return;
-      clear(mainEl);
-      mainEl.classList.remove("wide");
-      add(mainEl, spec.render(data));
+    if (cache[tab.id] !== undefined) {
+      if (tab.id === "features" && sameTab) paintFeatures(false);
+      else paintTab(cache[tab.id]);
+      return;
     }
-
-    if (cache[tab.id] !== undefined) { paint(cache[tab.id]); return; }
+    mainEl.className = "";
     clear(mainEl);
     mainEl.appendChild(loadingView("Loading " + (tab.title || tab.id) + "…"));
+    var spec = tabSpec(tab);
     api(spec.path).then(function (data) {
       cache[tab.id] = data;
-      paint(data);
+      if (tab.id === "features") drawTabs();
+      if (currentTab === tab.id) paintTab(data);
     }, function (error) {
       if (currentTab !== tab.id) return;
       clear(mainEl);
-      mainEl.appendChild(errorView(error.message, function () { show(tab.id, true); }));
+      mainEl.appendChild(errorView(error.message, function () { show(tab.id, currentSub, true); }));
     });
   }
 
-  function currentHashTab() {
-    var id = decodeURIComponent(location.hash.replace(/^#/, ""));
-    return id || (meta.tabs[0] && meta.tabs[0].id);
+  // The address holds the tab and, on Features, the open feature: #features/leagues.
+  function route() {
+    var parts = location.hash.replace(/^#/, "").split("/");
+    var tabId = decodeURIComponent(parts[0] || "") || "features";
+    show(tabId, parts[1] ? decodeURIComponent(parts[1]) : null);
+  }
+
+  function refreshAll() {
+    cache = {};
+    api("/api/features").then(function (data) { cache.features = data; drawTabs(); route(); }, function () { route(); });
   }
 
   function drawMeta() {
     document.getElementById("repo-name").textContent = meta.repo || "this repo";
-    var chips = document.getElementById("meta-chips");
-    clear(chips);
-    if (meta.branch) chips.appendChild(h("span", { class: "chip", title: "Current branch" }, "branch ", h("strong", null, meta.branch)));
-    if (meta.pluginVersion) chips.appendChild(h("span", { class: "chip", title: "flow plugin version" }, "flow ", h("strong", null, "v" + meta.pluginVersion)));
-    chips.appendChild(h("button", { class: "btn ghost small", type: "button", title: "Reload this tab from the files", onclick: function () { show(currentTab, true); } }, "↻ Refresh"));
+    var where = document.getElementById("where");
+    clear(where);
+    if (meta.branch) add(where, ["On ", h("strong", null, meta.branch)]);
+    if (meta.pluginVersion) add(where, [meta.branch ? h("br") : null, "flow " + meta.pluginVersion]);
   }
 
-  function measureTopbar() {
-    var height = document.getElementById("topbar").offsetHeight;
-    document.documentElement.style.setProperty("--topbar-h", height + "px");
+  // ---------------------------------------------------------------- Theme
+
+  var THEME_KEY = "flow-board-theme";
+
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+
+  function drawThemeButton() {
+    var other = currentTheme() === "light" ? "dark" : "light";
+    var button = document.getElementById("theme");
+    button.textContent = other === "light" ? "Light" : "Dark";
+    button.setAttribute("aria-label", "Use the " + other + " theme");
+    button.title = "Use the " + other + " theme";
+  }
+
+  function toggleTheme() {
+    var next = currentTheme() === "light" ? "dark" : "light";
+    if (next === "light") document.documentElement.setAttribute("data-theme", "light");
+    else document.documentElement.removeAttribute("data-theme");
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* the choice just isn't kept */ }
+    drawThemeButton();
   }
 
   function start() {
+    drawThemeButton();
+    document.getElementById("theme").addEventListener("click", toggleTheme);
+    document.getElementById("refresh").addEventListener("click", refreshAll);
     api("/api/meta").then(function (data) {
       meta = data;
-      if (!meta.tabs || !meta.tabs.length) meta.tabs = [{ id: "guide", title: "Guide", kind: "builtin" }];
+      if (!meta.tabs || !meta.tabs.length) meta.tabs = [{ id: "features", title: "Features", kind: "builtin" }];
       drawMeta();
-      return api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; });
+      return Promise.all([
+        api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; }),
+        api("/api/features").then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ })
+      ]);
     }).then(function () {
-      measureTopbar();
-      window.addEventListener("resize", measureTopbar);
-      window.addEventListener("hashchange", function () { show(currentHashTab()); });
-      show(currentHashTab());
+      window.addEventListener("hashchange", route);
+      route();
     }, function (error) {
       clear(mainEl);
       mainEl.appendChild(errorView(error.message, function () { location.reload(); }));

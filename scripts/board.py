@@ -20,17 +20,20 @@ import subprocess
 import sys
 import traceback
 import webbrowser
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from feature_files import (ApiError, answer_wording, complete_test, parse_phases, progress_field, read_json,
-                           wording_answer)
+from feature_files import (ApiError, answer_wording, complete_test, feature_status, last_logged, open_findings,
+                           open_tests, parse_phases, percent_done, progress_field, read_json, readme_description,
+                           readme_title, wording_answer)
 from feature_status import open_counts
 from log_sessions import find_repo_root, finished_sessions, git, local_date, total_tokens, compactions_of
 from summarise import TOP_FILES, by_version, files_read, images_read, long_sessions, long_share, unused_rows
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD_FOLDER = os.path.join(PLUGIN_ROOT, "board")
+FONTS_FOLDER = os.path.join(BOARD_FOLDER, "fonts")
 FEATURES = os.path.join("docs", "features")
 REPO_BOARD = os.path.join(".claude", "flow", "board")
 PROJECT_FILE = os.path.join(".claude", "flow", "project.md")
@@ -52,6 +55,8 @@ STATIC_TYPES = {
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+    ".txt": "text/plain; charset=utf-8",
 }
 
 # The server answers requests on many threads; one change to a JSON file at a time keeps both changes.
@@ -215,20 +220,49 @@ def feature_folder(root, name):
     return os.path.join(root, FEATURES, name)
 
 
-def feature_summary(root, name):
+def modified_date(path):
+    return date.fromtimestamp(os.path.getmtime(path)).isoformat()
+
+
+def is_branch_feature(branch, name):
+    """The rule session-status.sh follows: the branch name after its first slash."""
+    return bool(branch) and branch.split("/", 1)[-1] == name
+
+
+def feature_tests(folder):
+    path = os.path.join(folder, "manual-tests.json")
+    plan = read_json(path) if os.path.isfile(path) else None
+    return open_tests(plan) if isinstance(plan, dict) else []
+
+
+def feature_summary(root, name, branch=None):
     folder = os.path.join(root, FEATURES, name)
-    progress = read_optional_text(os.path.join(folder, "progress.md")) or ""
+    readme_path = os.path.join(folder, "README.md")
+    progress_path = os.path.join(folder, "progress.md")
+    readme = read_text(readme_path)
+    progress = read_optional_text(progress_path) or ""
+    phases = parse_phases(readme)
+    updated_from = progress_path if os.path.isfile(progress_path) else readme_path
     return {
         "name": name,
+        "title": readme_title(readme) or name,
+        "description": readme_description(readme),
+        "status": feature_status(phases),
+        "percent": percent_done(phases),
+        "updated": last_logged(progress) or modified_date(updated_from),
+        "isBranch": is_branch_feature(branch, name),
         "currentPhase": progress_field(progress, "Current phase"),
         "nextStep": progress_field(progress, "Next step"),
-        "phases": parse_phases(read_text(os.path.join(folder, "README.md"))),
+        "phases": phases,
         "open": open_counts(folder),
+        "reviews": open_findings(read_optional_text(os.path.join(folder, "reviews.md")) or ""),
+        "tests": feature_tests(folder),
     }
 
 
 def features(root):
-    return [feature_summary(root, name) for name in feature_names(root)]
+    branch = git(root, "branch", "--show-current")
+    return [feature_summary(root, name, branch) for name in feature_names(root)]
 
 
 def feature_files(root, file_name):
@@ -456,8 +490,8 @@ def board_page(token):
     return page[:head_end.start()] + script + page[head_end.start():]
 
 
-def board_file(name):
-    path = inside(BOARD_FOLDER, name)
+def board_file(name, folder=BOARD_FOLDER):
+    path = inside(folder, name)
     if path is None or not os.path.isfile(path) or os.path.splitext(path)[1].lower() not in STATIC_TYPES:
         raise not_found()
     return path
@@ -511,9 +545,16 @@ class BoardHandler(BaseHTTPRequestHandler):
             self.check_token(self.headers.get("X-Flow-Token", ""))
         elif path.startswith("/repo-tab/"):
             self.check_token(query_token)
-        elif path in ("/", "/index.html") and not self.server.token_matches(query_token):
-            self.send_bytes(403, NO_TOKEN_PAGE.encode("utf-8"), STATIC_TYPES[".html"])
+        elif path.startswith("/fonts/"):
+            # @font-face requests can't carry the token, and the fonts are the plugin's own, so they go without it.
+            self.send_file(board_file(unquote(path[len("/fonts/"):]), FONTS_FOLDER))
             return
+        elif path in ("/", "/index.html"):
+            if not self.server.token_matches(query_token):
+                self.send_bytes(403, NO_TOKEN_PAGE.encode("utf-8"), STATIC_TYPES[".html"])
+                return
+        else:
+            self.check_token(query_token)
 
         root = self.server.repo
         if path in GET_ROUTES:

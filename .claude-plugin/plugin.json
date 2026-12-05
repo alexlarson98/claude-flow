@@ -1,7 +1,7 @@
 {
   "name": "flow",
   "description": "Plan and build features across sessions, and measure what each session costs.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": {
     "name": "Alex Larson"
   },
