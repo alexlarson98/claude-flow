@@ -1,9 +1,10 @@
 {
   "name": "flow",
   "description": "Plan and build features across sessions, and measure what each session costs.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "Alex Larson"
   },
+  "repository": "https://github.com/alexlarson98/claude-flow",
   "keywords": ["workflow", "features", "usage"]
 }

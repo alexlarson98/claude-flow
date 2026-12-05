@@ -65,4 +65,8 @@ Put the commands, quiet or not, in project.md's **Commands**.
 - Say what was written, and what was left for the user to fill in.
 - Say to commit `docs/ai-usage/sessions/` as sessions are logged there: it is what `/flow:ai-tune` reads to
   measure what the workflow costs.
+- Suggest `/flow:board` to see every skill, agent and hook, and ask whether the repo has its own tool for
+  manual tests and wording. If not, write `.claude/flow/board/board.json` turning on `tests` and `review`.
+- Copy `${CLAUDE_PLUGIN_ROOT}/templates/suggestions.md` to `.claude/flow/suggestions.md`, and say it is the
+  place to note changes wanted in the plugin itself; `/flow:suggest` sends them to the plugin's repo.
 - Suggest `/flow:feature` to plan the first feature.

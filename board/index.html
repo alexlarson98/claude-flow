@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>flow board</title>
+<script>window.FLOW_TOKEN = window.FLOW_TOKEN || "__FLOW_TOKEN__";</script>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f2f5;
+  --border: #e1e3e8;
+  --border-strong: #c9ccd4;
+  --text: #1b1d22;
+  --muted: #555b67;
+  --accent: #4b45d6;
+  --accent-soft: #ecebfc;
+  --accent-text: #ffffff;
+  --ok: #17703a;
+  --ok-soft: #e4f4ea;
+  --warn: #8a5a00;
+  --warn-soft: #fdf1d8;
+  --bad: #b42323;
+  --bad-soft: #fbe7e7;
+  --code-bg: #f1f2f5;
+  --focus: #4b45d6;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111215;
+    --surface: #1a1c20;
+    --surface-2: #22252a;
+    --border: #2d3036;
+    --border-strong: #41454d;
+    --text: #e7e8eb;
+    --muted: #a3a8b3;
+    --accent: #9a97ff;
+    --accent-soft: #26254a;
+    --accent-text: #111215;
+    --ok: #5fd68a;
+    --ok-soft: #173023;
+    --warn: #f2c25a;
+    --warn-soft: #36290f;
+    --bad: #ff8a8a;
+    --bad-soft: #3a1a1a;
+    --code-bg: #25282e;
+    --focus: #b3b1ff;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+code, pre, kbd { font-family: var(--mono); font-size: 0.88em; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Top bar and tabs */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner { max-width: 1240px; margin: 0 auto; padding: 14px 24px 0; }
+.topbar-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; }
+.brand-mark {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--accent-text);
+  display: grid; place-items: center; font-size: 14px; font-weight: 700;
+}
+.brand-repo { color: var(--text); }
+.brand-sep { color: var(--muted); font-weight: 400; }
+.meta-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; white-space: nowrap;
+}
+.chip strong { color: var(--text); font-weight: 600; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; margin-top: 10px; scrollbar-width: thin; }
+.tab {
+  padding: 10px 14px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 550;
+  border-bottom: 2px solid transparent; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.tab:hover { color: var(--text); }
+.tab[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab .count {
+  margin-left: 6px; font-size: 12px; padding: 0 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn);
+}
+
+/* Layout */
+main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; }
+main.wide { max-width: none; padding: 0; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; }
+.page-head p { margin: 0; color: var(--muted); max-width: 70ch; }
+section.block { margin-top: 36px; }
+section.block > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; font-weight: 650; }
+section.block > .block-lead { margin: -6px 0 14px; color: var(--muted); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.stack { display: grid; gap: 16px; }
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px;
+  min-width: 0;
+}
+.card h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.card-foot { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px;
+  border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; border: 1px solid transparent;
+}
+.badge.accent { background: var(--accent-soft); color: var(--accent); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.outline { background: transparent; border-color: var(--border-strong); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600;
+  padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 5px 8px; }
+.btn.ghost:hover { color: var(--text); background: var(--surface-2); }
+.btn.small { font-size: 13px; padding: 4px 10px; }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* Invoke names */
+.invoke { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.invoke code {
+  font-size: 15px; font-weight: 650; color: var(--accent); background: var(--accent-soft);
+  padding: 3px 9px; border-radius: var(--radius-sm); overflow-wrap: anywhere;
+}
+
+/* Loading, errors, empty */
+.state { padding: 48px 24px; text-align: center; color: var(--muted); }
+.state h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.state p { margin: 0 auto 6px; max-width: 54ch; }
+.state code { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; color: var(--text); }
+.state.card { border-style: dashed; }
+.error-box {
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); background: var(--bad-soft); color: var(--text);
+  border-radius: var(--radius); padding: 16px 18px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.error-box strong { color: var(--bad); }
+.inline-error { color: var(--bad); font-size: 13px; }
+.spinner {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite; display: inline-block; flex: none;
+}
+.loading { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 64px 0; color: var(--muted); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* Guide */
+.intro { display: grid; gap: 16px; grid-template-columns: 1.4fr 1fr; }
+.intro .card p { margin: 0 0 8px; }
+.start-list { margin: 0; padding-left: 20px; }
+.start-list li { margin: 6px 0; }
+.start-list code, .flow-step code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; }
+.lanes { display: grid; gap: 12px; grid-template-columns: 1fr 3fr 1fr; }
+.lane { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.lane h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; }
+.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.flow-step {
+  position: relative; background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 12px;
+  font-size: 13.5px; line-height: 1.4; flex: 1 1 120px; min-width: 110px;
+}
+.flow-step strong { display: block; font-size: 14px; }
+.flow-step span { color: var(--muted); }
+.flow-step.agent { background: var(--accent-soft); }
+.flow-step.agent strong { color: var(--accent); }
+.flow-step + .flow-step::before {
+  content: "\2192"; position: absolute; left: -8px; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: 13px;
+}
+.lane.single .flow { flex-direction: column; }
+.lane.single .flow-step, .flow.column .flow-step { flex: none; }
+.lane.single .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
+.part-card .desc { margin: 10px 0 0; color: var(--text); }
+.part-card .name { color: var(--muted); font-size: 13px; }
+details.more { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+details.more > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "\25B8"; display: inline-block; width: 1em; transition: transform 0.15s; }
+details.more[open] > summary::before { transform: rotate(90deg); }
+details.more > .md { margin-top: 10px; }
+.hook-card .event { font-family: var(--mono); font-weight: 650; }
+.hook-card pre { margin: 8px 0 0; }
+
+/* Markdown */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { line-height: 1.3; margin: 1.4em 0 0.5em; font-weight: 650; }
+.md h1 { font-size: 22px; } .md h2 { font-size: 18px; } .md h3 { font-size: 16px; } .md h4, .md h5, .md h6 { font-size: 15px; }
+.md p, .md ul, .md ol, .md blockquote, .md pre, .md .table-wrap { margin: 0 0 0.9em; }
+.md ul, .md ol { padding-left: 1.5em; }
+.md li { margin: 0.2em 0; }
+.md li > ul, .md li > ol { margin: 0.2em 0; }
+.md li.task { list-style: none; margin-left: -1.3em; }
+.md .tick { display: inline-grid; place-items: center; width: 1em; height: 1em; margin-right: 0.45em; border: 1.5px solid var(--border-strong); border-radius: 3px; font-size: 0.8em; vertical-align: -0.1em; }
+.md .tick.done { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.md code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.md pre, pre.code { background: var(--code-bg); padding: 12px 14px; border-radius: var(--radius-sm); overflow-x: auto; line-height: 1.45; }
+.md pre code, pre.code code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--border-strong); padding: 0 0 0 14px; color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--border); margin: 1.4em 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 650; color: var(--muted); font-size: 13px; background: var(--surface-2); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.table-card { padding: 0; overflow: hidden; }
+.table-card .table-wrap { margin: 0; }
+
+/* Features */
+.feature-card { display: flex; flex-direction: column; gap: 14px; }
+.feature-card h3 { font-size: 18px; }
+.next-step { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
+.label { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: block; margin-bottom: 2px; }
+.overall { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.phase { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+.phase-title { font-size: 14px; min-width: 0; }
+.phase.done .phase-title { color: var(--muted); }
+.phase-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ticks li { height: 8px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
+.ticks li.done { background: var(--accent); border-color: var(--accent); }
+.phase.done .ticks li.done { background: var(--ok); border-color: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 5px; align-items: center; }
+.legend i { width: 10px; height: 8px; border-radius: 2px; background: var(--accent); display: inline-block; }
+.legend i.ok { background: var(--ok); }
+.legend i.todo { background: var(--surface-2); border: 1px solid var(--border-strong); }
+
+/* Tests */
+.feature-section { margin-top: 36px; }
+.feature-section:first-of-type { margin-top: 0; }
+.feature-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.feature-section-head h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.progress-inline { display: flex; align-items: center; gap: 10px; min-width: 220px; font-size: 13px; color: var(--muted); }
+.note-list { margin: 0; padding-left: 20px; }
+.note-list li { margin: 4px 0; }
+.group-title { font-size: 15px; font-weight: 650; margin: 22px 0 10px; }
+.test-card { padding: 16px 18px; }
+.test-card.completed { background: var(--surface-2); padding: 0; }
+.test-card.completed > summary { padding: 12px 18px; cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; list-style: none; }
+.test-card.completed > summary::-webkit-details-marker { display: none; }
+.test-card.completed > summary .title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.test-card.completed > .test-body { padding: 0 18px 16px; }
+.test-id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.test-why { color: var(--muted); margin: 6px 0 0; font-size: 14px; }
+.steps { margin: 12px 0 0; padding-left: 22px; }
+.steps li { margin: 4px 0; }
+.steps code, .expect code, .entry code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.expect { margin-top: 12px; padding: 10px 12px; background: var(--ok-soft); border-radius: var(--radius-sm); }
+.expect .label { color: var(--ok); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 14px; user-select: none; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--ok); margin: 0; cursor: pointer; }
+
+/* Review */
+.entry { display: grid; gap: 12px; }
+.entry-where { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--muted); }
+.entry-where strong { color: var(--text); }
+.wording { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.quote { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); }
+.quote.current { border-color: var(--accent); }
+.quote p { margin: 0; white-space: pre-wrap; font-size: 15px; }
+.notes { font-size: 14px; color: var(--muted); }
+.files { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.files code { font-size: 12px; }
+fieldset.choices { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+fieldset.choices legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice span {
+  display: inline-block; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px;
+  font-size: 14px; font-weight: 550; background: var(--surface);
+}
+.choice input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.choice input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+textarea, input[type="text"] {
+  width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); resize: vertical;
+}
+.answer-line { font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* Usage */
+.figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.figure .value { font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.figure.hero { border-color: var(--accent); }
+.figure.hero .value { font-size: 48px; color: var(--accent); }
+.figure .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* Actions */
+.actions { display: grid; gap: 12px; }
+.action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.output { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.output-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.output pre { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; background: var(--code-bg); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Repo tabs */
+.repo-frame { display: block; width: 100%; border: 0; height: calc(100vh - var(--topbar-h, 110px)); background: var(--surface); }
+.repo-actions { padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 50;
+}
+
+@media (max-width: 960px) {
+  .intro { grid-template-columns: 1fr; }
+  .lanes { grid-template-columns: 1fr; }
+  .lane.single .flow { flex-direction: row; }
+  .lane.single .flow-step { flex: 1 1 120px; }
+  .lane.single .flow-step + .flow-step::before { content: "\2192"; left: -8px; top: 50%; }
+}
+@media (max-width: 600px) {
+  body { font-size: 14.5px; }
+  .topbar-inner { padding: 10px 14px 0; }
+  main { padding: 20px 14px 48px; }
+  .meta-chips { margin-left: 0; width: 100%; }
+  .grid { grid-template-columns: 1fr; }
+  .card { padding: 14px 15px; }
+  .flow { flex-direction: column; }
+  .flow-step { flex: none; }
+  .flow-step + .flow-step::before, .lane.single .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
+  .lane.single .flow { flex-direction: column; }
+  .lane.single .flow-step { flex: none; }
+  .figure.hero .value { font-size: 40px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-row">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">f</span><span>flow</span><span class="brand-sep">/</span><span class="brand-repo" id="repo-name">board</span></div>
+      <div class="meta-chips" id="meta-chips"></div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Board sections"></nav>
+  </div>
+</header>
+<main id="main" tabindex="-1"><div class="loading" role="status"><span class="spinner"></span>Loading the board…</div></main>
+<div id="live" class="visually-hidden" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var rawToken = window.FLOW_TOKEN;
+  var TOKEN = rawToken && rawToken !== "__FLOW_TOKEN__" ? rawToken : "";
+
+  var mainEl = document.getElementById("main");
+  var tabsEl = document.getElementById("tabs");
+  var meta = null;
+  var actions = [];
+  var cache = {};
+  var currentTab = null;
+
+  // ---------------------------------------------------------------- DOM helpers (text only, never innerHTML)
+
+  function h(tag, props) {
+    var node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (key) {
+        var value = props[key];
+        if (value === null || value === undefined || value === false) return;
+        if (key === "class") node.className = value;
+        else if (key === "text") node.textContent = value;
+        else if (key.indexOf("on") === 0) node.addEventListener(key.slice(2), value);
+        else node.setAttribute(key, value === true ? "" : String(value));
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) add(node, arguments[i]);
+    return node;
+  }
+
+  function add(node, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) { child.forEach(function (c) { add(node, c); }); return; }
+    node.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function announce(text) {
+    var live = document.getElementById("live");
+    live.textContent = "";
+    setTimeout(function () { live.textContent = text; }, 30);
+  }
+
+  function toast(text) {
+    var node = h("div", { class: "toast", role: "status" }, text);
+    document.body.appendChild(node);
+    setTimeout(function () { node.remove(); }, 1800);
+  }
+
+  // ---------------------------------------------------------------- API
+
+  function api(path, body) {
+    var options = { headers: { "X-Flow-Token": TOKEN } };
+    if (body !== undefined) {
+      options = {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Flow-Token": TOKEN },
+        body: JSON.stringify(body)
+      };
+    }
+    return fetch(path, options).then(function (response) {
+      return response.json().catch(function () { return null; }).then(function (data) {
+        if (!response.ok) {
+          var message = data && data.message ? data.message : "The board server answered " + response.status + ".";
+          throw new Error(message);
+        }
+        return data;
+      });
+    }, function () {
+      throw new Error("The board server isn't answering. Start it again with /flow:board in Claude Code.");
+    });
+  }
+
+  // ---------------------------------------------------------------- Markdown (builds DOM nodes from text)
+
+  function safeHref(url) {
+    var trimmed = String(url).trim();
+    if (/^(https?:|mailto:)/i.test(trimmed) || trimmed.charAt(0) === "#") return trimmed;
+    return null;
+  }
+
+  var INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|\*([^\s*][\s\S]*?)\*|(^|[^\w])_([^_\s][^_]*?)_(?!\w)|<(https?:\/\/[^>\s]+)>/g;
+
+  function inline(text) {
+    var out = [];
+    var source = String(text === null || text === undefined ? "" : text);
+    var re = new RegExp(INLINE.source, "g");
+    var last = 0;
+    var m;
+    while ((m = re.exec(source)) !== null) {
+      if (m.index > last) out.push(source.slice(last, m.index));
+      if (m[1]) out.push(h("code", null, m[2].replace(/^ (.*) $/, "$1")));
+      else if (m[3] !== undefined) out.push(h("strong", null, inline(m[3])));
+      else if (m[4] !== undefined) out.push(h("strong", null, inline(m[4])));
+      else if (m[5] !== undefined) out.push(link(m[5], m[6]));
+      else if (m[7] !== undefined) out.push(h("em", null, inline(m[7])));
+      else if (m[9] !== undefined) { if (m[8]) out.push(m[8]); out.push(h("em", null, inline(m[9]))); }
+      else if (m[10] !== undefined) out.push(link(m[10], m[10]));
+      last = re.lastIndex;
+    }
+    if (last < source.length) out.push(source.slice(last));
+    return out;
+  }
+
+  function link(label, url) {
+    var href = safeHref(url);
+    if (!href) return h("span", { class: "link-text", title: url }, inline(label));
+    var external = /^https?:/i.test(href);
+    return h("a", { href: href, target: external ? "_blank" : null, rel: external ? "noopener noreferrer" : null }, inline(label));
+  }
+
+  var LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  var HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  var FENCE_RE = /^\s*(```+|~~~+)/;
+  var HEADING_RE = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/;
+  var TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+  function isBlank(line) { return /^\s*$/.test(line); }
+
+  function startsBlock(line) {
+    return FENCE_RE.test(line) || HEADING_RE.test(line) || LIST_RE.test(line) || /^\s*>/.test(line) || HR_RE.test(line);
+  }
+
+  function splitRow(line) {
+    var trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    var cells = [];
+    var current = "";
+    var inCode = false;
+    for (var i = 0; i < trimmed.length; i++) {
+      var ch = trimmed.charAt(i);
+      if (ch === "\\" && trimmed.charAt(i + 1) === "|") { current += "|"; i++; continue; }
+      if (ch === "`") inCode = !inCode;
+      if (ch === "|" && !inCode) { cells.push(current.trim()); current = ""; continue; }
+      current += ch;
+    }
+    cells.push(current.trim());
+    return cells;
+  }
+
+  function md(source, options) {
+    var shift = (options && options.shift) || 0;
+    var root = h("div", { class: "md" });
+    var lines = String(source || "").replace(/\r\n?/g, "\n").split("\n");
+    renderBlocks(lines, root, shift);
+    return root;
+  }
+
+  function renderBlocks(lines, root, shift) {
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      var m;
+      if (isBlank(line)) { i++; continue; }
+
+      if ((m = line.match(FENCE_RE))) {
+        var fence = m[1];
+        var code = [];
+        i++;
+        while (i < lines.length && lines[i].trim().indexOf(fence) !== 0) code.push(lines[i++]);
+        i++;
+        root.appendChild(h("pre", null, h("code", null, code.join("\n"))));
+        continue;
+      }
+
+      if ((m = line.match(HEADING_RE))) {
+        var level = Math.min(m[1].length + shift, 6);
+        root.appendChild(h("h" + level, null, inline(m[2])));
+        i++;
+        continue;
+      }
+
+      if (HR_RE.test(line)) { root.appendChild(h("hr")); i++; continue; }
+
+      if (/^\s*\|/.test(line) && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1])) {
+        var head = splitRow(line);
+        var rows = [];
+        i += 2;
+        while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(splitRow(lines[i++]));
+        var thead = h("thead", null, h("tr", null, head.map(function (cell) { return h("th", null, inline(cell)); })));
+        var tbody = h("tbody", null, rows.map(function (row) {
+          return h("tr", null, head.map(function (_, index) { return h("td", null, inline(row[index] || "")); }));
+        }));
+        root.appendChild(h("div", { class: "table-wrap" }, h("table", null, thead, tbody)));
+        continue;
+      }
+
+      if (/^\s*>/.test(line)) {
+        var quoted = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) quoted.push(lines[i++].replace(/^\s*>\s?/, ""));
+        var quote = h("blockquote");
+        renderBlocks(quoted, quote, shift);
+        root.appendChild(quote);
+        continue;
+      }
+
+      if (LIST_RE.test(line)) {
+        var parsed = parseList(lines, i);
+        root.appendChild(parsed.node);
+        i = parsed.next;
+        continue;
+      }
+
+      var para = [];
+      while (i < lines.length && !isBlank(lines[i]) && !(para.length && startsBlock(lines[i]))) para.push(lines[i++].trim());
+      root.appendChild(h("p", null, inline(para.join(" "))));
+    }
+  }
+
+  function parseList(lines, start) {
+    var first = lines[start].match(LIST_RE);
+    var indent = first[1].length;
+    var ordered = /\d/.test(first[2]);
+    var list = h(ordered ? "ol" : "ul");
+    var item = null;
+    var buffer = [];
+    var i = start;
+
+    function flush() {
+      if (!item || !buffer.length) return;
+      var text = buffer.join(" ");
+      var task = text.match(/^\[( |x|X)\]\s+([\s\S]*)$/);
+      if (task) {
+        var done = task[1] !== " ";
+        item.classList.add("task");
+        item.appendChild(h("span", { class: "tick" + (done ? " done" : ""), role: "img", "aria-label": done ? "done" : "not done" }, done ? "✓" : ""));
+        add(item, inline(task[2]));
+      } else {
+        add(item, inline(text));
+      }
+      buffer = [];
+    }
+
+    while (i < lines.length) {
+      var line = lines[i];
+      if (isBlank(line)) {
+        var j = i + 1;
+        while (j < lines.length && isBlank(lines[j])) j++;
+        var upcoming = j < lines.length ? lines[j].match(LIST_RE) : null;
+        if (upcoming && upcoming[1].length >= indent) { i = j; continue; }
+        break;
+      }
+      var m = line.match(LIST_RE);
+      if (m) {
+        var itemIndent = m[1].length;
+        if (itemIndent < indent) break;
+        if (itemIndent > indent && item) {
+          flush();
+          var sub = parseList(lines, i);
+          item.appendChild(sub.node);
+          i = sub.next;
+          continue;
+        }
+        flush();
+        item = h("li");
+        list.appendChild(item);
+        buffer = [m[3]];
+        i++;
+        continue;
+      }
+      var leading = line.match(/^\s*/)[0].length;
+      if (startsBlock(line) && leading <= indent) break;
+      if (FENCE_RE.test(line) || (leading <= indent && !item)) break;
+      buffer.push(line.trim());
+      i++;
+    }
+    flush();
+    return { node: list, next: i };
+  }
+
+  // ---------------------------------------------------------------- Shared pieces
+
+  function loadingView(text) {
+    return h("div", { class: "loading", role: "status" }, h("span", { class: "spinner" }), text || "Loading…");
+  }
+
+  function errorView(message, retry) {
+    return h("div", { class: "error-box", role: "alert" },
+      h("div", null, h("strong", null, "Couldn't load this. "), message),
+      retry ? h("button", { class: "btn small", type: "button", onclick: retry }, "Try again") : null);
+  }
+
+  function emptyView(title, lines) {
+    return h("div", { class: "card state" }, h("h2", null, title), lines.map(function (text) { return h("p", null, inline(text)); }));
+  }
+
+  function pageHead(title, lead, extra) {
+    return h("div", { class: "page-head" }, h("div", null, h("h1", null, title), lead ? h("p", null, inline(lead)) : null), extra || null);
+  }
+
+  function block(title, lead, content) {
+    return h("section", { class: "block" }, h("h2", null, title), lead ? h("p", { class: "block-lead" }, inline(lead)) : null, content);
+  }
+
+  function copyButton(text) {
+    var button = h("button", { class: "btn ghost small", type: "button", title: "Copy " + text, "aria-label": "Copy " + text }, "Copy");
+    button.addEventListener("click", function () {
+      var done = function () { button.textContent = "Copied"; announce("Copied " + text); setTimeout(function () { button.textContent = "Copy"; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+      } else { fallbackCopy(text); done(); }
+    });
+    return button;
+  }
+
+  function fallbackCopy(text) {
+    var area = h("textarea", { "aria-hidden": "true", style: "position:fixed;opacity:0" });
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (e) { /* nothing more to try */ }
+    area.remove();
+  }
+
+  function bar(fraction, label) {
+    var percent = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+    return h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(percent), "aria-label": label || "Progress" },
+      h("span", { style: "width:" + percent + "%" }));
+  }
+
+  function plural(count, one, many) { return count + " " + (count === 1 ? one : many); }
+
+  function formatNumber(value) {
+    if (typeof value !== "number") return value === null || value === undefined ? "" : String(value);
+    if (Math.abs(value) >= 1e6) return (value / 1e6).toFixed(1) + "M";
+    if (Math.abs(value) >= 1e4) return Math.round(value / 1000) + "k";
+    if (Math.abs(value) >= 1000) return (value / 1000).toFixed(1) + "k";
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  }
+
+  // ---------------------------------------------------------------- Actions
+
+  function actionsFor(tabId) {
+    return actions.filter(function (action) { return (action.tab || "guide") === tabId; });
+  }
+
+  function actionsPanel(tabId) {
+    var list = actionsFor(tabId);
+    if (!list.length) return null;
+    var output = h("div");
+    var buttons = list.map(function (action) {
+      var button = h("button", { class: "btn", type: "button" }, action.label || action.id);
+      button.addEventListener("click", function () { runAction(action, button, output); });
+      return button;
+    });
+    return h("div", { class: "actions" }, h("div", { class: "action-row" }, buttons), output);
+  }
+
+  function runAction(action, button, output) {
+    if (action.confirm && !window.confirm(action.confirm)) return;
+    var label = action.label || action.id;
+    button.disabled = true;
+    clear(output);
+    output.appendChild(h("div", { class: "output" },
+      h("div", { class: "output-head" }, h("span", { class: "loading", style: "padding:0" }, h("span", { class: "spinner" }), "Running " + label + "…"))));
+    announce("Running " + label);
+    api("/api/actions/" + encodeURIComponent(action.id), {}).then(function (result) {
+      var ok = result.exitCode === 0;
+      clear(output);
+      output.appendChild(h("div", { class: "output" },
+        h("div", { class: "output-head" }, h("strong", null, label),
+          h("span", { class: "badge " + (ok ? "ok" : "bad") }, "Exit code " + result.exitCode)),
+        h("pre", null, result.output || "(no output)")));
+      announce(label + " finished with exit code " + result.exitCode);
+    }, function (error) {
+      clear(output);
+      output.appendChild(errorView(error.message));
+    }).then(function () { button.disabled = false; });
+  }
+
+  // ---------------------------------------------------------------- Guide
+
+  var FLOW_START = [
+    { title: "Session starts", text: "Claude Code opens in this repo" },
+    { title: "SessionStart hook", text: "Prints the branch's feature, next step and Open line", agent: true }
+  ];
+  var FLOW_PHASE = [
+    { title: "/flow:feature", text: "Picks the feature from the branch and resumes it", agent: true },
+    { title: "flow:code-scout", text: "Finds code to reuse and what the change reaches", agent: true },
+    { title: "Design → your yes", text: "Nothing is built before you agree" },
+    { title: "Build", text: "Code and tests; wording goes to Review" },
+    { title: "flow:phase-reviewer", text: "Breaking changes, missing tests, structure", agent: true },
+    { title: "Tested by hand", text: "You tick the tests on the Tests tab" },
+    { title: "Close", text: "Open line clear, logs moved, commit offered" }
+  ];
+  var FLOW_END = [
+    { title: "Session ends", text: "You quit or the session closes" },
+    { title: "SessionEnd hook", text: "Logs the session's size for /flow:ai-tune", agent: true }
+  ];
+
+  function flowSteps(steps) {
+    return h("ol", { class: "flow" }, steps.map(function (step) {
+      return h("li", { class: "flow-step" + (step.agent ? " agent" : "") }, h("strong", null, step.title), h("span", null, step.text));
+    }));
+  }
+
+  function partCard(part, kind) {
+    var invoke = part.invoke || part.name;
+    var body = null;
+    var details = null;
+    if (part.body && String(part.body).trim()) {
+      details = h("details", { class: "more" }, h("summary", null, kind === "agent" ? "What the agent is told" : "Full instructions"));
+      details.addEventListener("toggle", function () {
+        if (details.open && !body) { body = md(part.body, { shift: 1 }); details.appendChild(body); }
+      });
+    }
+    var sourceBadge = part.source === "repo"
+      ? h("span", { class: "badge outline", title: "Defined in this repo's .claude folder" }, "this repo")
+      : h("span", { class: "badge accent", title: "Comes with the flow plugin" }, "flow plugin");
+    return h("article", { class: "card part-card" },
+      h("div", { class: "card-head" },
+        h("div", { class: "invoke" }, h("code", null, invoke), copyButton(invoke)),
+        sourceBadge),
+      part.name && part.name !== invoke ? h("div", { class: "name" }, kind === "agent" ? "Agent " : "Skill ", part.name) : null,
+      h("p", { class: "desc" }, inline(part.description || "No description.")),
+      details);
+  }
+
+  function hookCard(hook) {
+    return h("article", { class: "card hook-card" },
+      h("div", { class: "card-head" }, h("span", { class: "event" }, hook.event), h("span", { class: "badge" }, "hook")),
+      h("p", { class: "desc", style: "margin:10px 0 0" }, inline(hook.does || "")),
+      hook.command ? h("details", { class: "more" }, h("summary", null, "Command"), h("pre", { class: "code" }, h("code", null, hook.command))) : null);
+  }
+
+  function renderGuide(data) {
+    var skills = data.skills || [];
+    var agents = data.agents || [];
+    var hooks = data.hooks || [];
+    var actionBlock = actionsPanel("guide");
+    var startCard = h("div", { class: "card" },
+      h("h3", { style: "margin-bottom:8px" }, "Start here"),
+      h("ol", { class: "start-list" },
+        h("li", null, inline("Once per repo, run `/flow:init` in Claude Code. It writes the rules this plugin follows.")),
+        h("li", null, inline("Run `/flow:feature` to plan a feature, or to pick up the one on this branch.")),
+        h("li", null, inline("Come back here to follow progress, tick off **Tests** and answer **Review** wording."))));
+    var aboutCard = h("div", { class: "card" },
+      h("h3", { style: "margin-bottom:8px" }, "What flow does"),
+      h("p", null, "Each feature keeps its plan, progress, review findings, tests and wording in plain files under ", h("code", null, "docs/features/<name>/"), ", so work can stop in one session and resume in the next."),
+      h("p", { style: "margin:0" }, "Every phase goes through five steps: Designed, Built, Reviewed, Tested by hand, Shipped. Nothing is built or committed without your yes."));
+
+    return [
+      pageHead("How flow runs here", "Everything the plugin does in this repo: when it runs, what you can call, and what it reads."),
+      h("div", { class: "intro" }, startCard, aboutCard),
+      block("At a glance", null, h("div", { class: "lanes" },
+        h("div", { class: "lane single" }, h("h3", null, "Every session start"), flowSteps(FLOW_START)),
+        h("div", { class: "lane" }, h("h3", null, "Each phase of a feature"), flowSteps(FLOW_PHASE)),
+        h("div", { class: "lane single" }, h("h3", null, "Every session end"), flowSteps(FLOW_END)))),
+      actionBlock ? block("Actions", "Buttons this repo set up in `.claude/flow/board/actions.json`.", actionBlock) : null,
+      block("Skills", "Type these in Claude Code. Open a card to read exactly what Claude is told.",
+        skills.length ? h("div", { class: "grid" }, skills.map(function (part) { return partCard(part, "skill"); }))
+          : emptyView("No skills found", ["The flow plugin's skills should show here. Check the plugin is installed with `/plugin`."])),
+      block("Agents", "Claude starts these itself at the steps that name them. They read; they never change code.",
+        agents.length ? h("div", { class: "grid" }, agents.map(function (part) { return partCard(part, "agent"); }))
+          : emptyView("No agents found", ["The flow plugin's agents should show here."])),
+      block("Hooks", "These run on their own; you never call them.",
+        hooks.length ? h("div", { class: "grid" }, hooks.map(hookCard))
+          : emptyView("No hooks found", ["The plugin's hooks should show here."])),
+      block("This repo's project.md", "`.claude/flow/project.md`: the commands, risks and extra steps the skill and both agents read.",
+        data.project ? h("div", { class: "card" }, md(data.project, { shift: 1 }))
+          : emptyView("No project.md yet", ["Run `/flow:init` in Claude Code to write `.claude/flow/project.md` with this repo's commands and risks."]))
+    ];
+  }
+
+  // ---------------------------------------------------------------- Features
+
+  function openBadges(open) {
+    open = open || {};
+    var reviews = open.reviews || 0;
+    var tests = open.tests || 0;
+    var wording = open.wording || 0;
+    if (!reviews && !tests && !wording) return [h("span", { class: "badge ok" }, "Nothing open")];
+    var badges = [];
+    if (reviews) badges.push(h("span", { class: "badge warn" }, plural(reviews, "review finding", "review findings")));
+    if (tests) badges.push(h("span", { class: "badge warn" }, plural(tests, "test to run", "tests to run")));
+    if (wording) badges.push(h("span", { class: "badge warn" }, plural(wording, "wording entry", "wording entries")));
+    return badges;
+  }
+
+  function phaseRow(phase) {
+    var steps = phase.steps || [];
+    var doneCount = steps.filter(function (step) { return step.done; }).length;
+    var complete = phase.done || (steps.length > 0 && doneCount === steps.length);
+    if (!steps.length) {
+      return h("li", { class: "phase" + (complete ? " done" : "") },
+        h("div", { class: "phase-title" }, complete ? "✓ " : null, inline(phase.title)));
+    }
+    var ticks = h("ol", { class: "ticks", style: "--n:" + Math.max(steps.length, 1), "aria-label": doneCount + " of " + steps.length + " steps done" },
+      steps.map(function (step) {
+        return h("li", { class: step.done ? "done" : null, title: step.label + (step.done ? " (done)" : " (not yet)") },
+          h("span", { class: "visually-hidden" }, step.label + (step.done ? ", done" : ", not yet")));
+      }));
+    return h("li", { class: "phase" + (complete ? " done" : "") },
+      h("div", { class: "phase-title" }, complete ? "✓ " : null, inline(phase.title)),
+      h("div", { class: "phase-count" }, doneCount + "/" + steps.length),
+      ticks);
+  }
+
+  function featureCard(feature) {
+    var phases = feature.phases || [];
+    // A phase written before the five steps existed has no step boxes: it counts as one unit, done or not.
+    var allSteps = [];
+    phases.forEach(function (phase) {
+      var steps = phase.steps || [];
+      allSteps = allSteps.concat(steps.length ? steps : [{ done: phase.done }]);
+    });
+    var doneSteps = allSteps.filter(function (step) { return step.done; }).length;
+    var fraction = allSteps.length ? doneSteps / allSteps.length : 0;
+    var hasSteps = phases.some(function (phase) { return (phase.steps || []).length; });
+    var progressText = hasSteps
+      ? doneSteps + " of " + allSteps.length + " steps"
+      : doneSteps + " of " + phases.length + " phases";
+    return h("article", { class: "card feature-card" },
+      h("div", { class: "card-head" },
+        h("div", null, h("h3", null, feature.name),
+          feature.currentPhase ? h("div", { class: "card-sub" }, "Phase ", inline(feature.currentPhase)) : null),
+        h("span", { class: "badge accent" }, Math.round(fraction * 100) + "%")),
+      h("div", { class: "next-step" }, h("span", { class: "label" }, "Next step"),
+        feature.nextStep ? h("div", null, inline(feature.nextStep)) : h("div", { class: "notes" }, "Not written yet in progress.md.")),
+      phases.length
+        ? h("div", null, h("div", { class: "overall", style: "margin-bottom:10px" }, h("span", null, progressText), bar(fraction, feature.name + " progress")),
+            h("ol", { class: "phases" }, phases.map(phaseRow)))
+        : h("div", { class: "notes" }, "No phases yet. They appear once the plan's README has a ## Phases list."),
+      h("div", { class: "card-foot" }, openBadges(feature.open)));
+  }
+
+  function renderFeatures(data) {
+    var legend = h("div", { class: "legend", "aria-hidden": "true" },
+      h("span", null, "Each bar is one phase: Designed · Built · Reviewed · Tested by hand · Shipped"),
+      h("span", null, h("i"), "done"), h("span", null, h("i", { class: "ok" }), "phase finished"), h("span", null, h("i", { class: "todo" }), "to do"));
+    if (!data || !data.length) {
+      return [pageHead("Features", null), emptyView("No features yet", [
+        "Run `/flow:feature` in Claude Code to start one. Claude plans it with you, then builds it one phase per session.",
+        "Each feature gets a folder in `docs/features/<name>/`, and shows up here."])];
+    }
+    return [
+      pageHead("Features", "Each feature from `docs/features/`, its phases and what is still open.", legend),
+      h("div", { class: "grid" }, data.map(featureCard))
+    ];
+  }
+
+  // ---------------------------------------------------------------- Tests
+
+  function allTests(plan) {
+    var tests = [];
+    ((plan && plan.groups) || []).forEach(function (group) { tests = tests.concat(group.tests || []); });
+    return tests;
+  }
+
+  function testCard(feature, test, onChange) {
+    var done = !!test.completedOn;
+    var checkbox = h("input", { type: "checkbox" });
+    checkbox.checked = done;
+    var errorSlot = h("span", { class: "inline-error", role: "alert" });
+    checkbox.addEventListener("change", function () {
+      var wanted = checkbox.checked;
+      checkbox.disabled = true;
+      errorSlot.textContent = "";
+      api("/api/tests/complete", { feature: feature, id: test.id, done: wanted }).then(function (plan) {
+        onChange(plan);
+        announce(wanted ? "Marked complete" : "Marked not complete");
+      }, function (error) {
+        checkbox.checked = !wanted;
+        checkbox.disabled = false;
+        errorSlot.textContent = error.message;
+      });
+    });
+    var toggle = h("label", { class: "toggle" }, checkbox, done ? "Complete" : "Mark complete");
+
+    var buttons = (test.buttons || []).length
+      ? h("div", { class: "files", style: "margin-top:10px" }, h("span", null, "Uses:"), test.buttons.map(function (name) { return h("span", { class: "badge outline" }, name); }))
+      : null;
+    var body = [
+      test.why ? h("p", { class: "test-why" }, inline(test.why)) : null,
+      (test.steps || []).length ? h("ol", { class: "steps" }, test.steps.map(function (step) { return h("li", null, inline(step)); })) : null,
+      test.expect ? h("div", { class: "expect" }, h("span", { class: "label" }, "Expect"), h("div", null, inline(test.expect))) : null,
+      buttons,
+      h("div", { class: "card-foot" }, toggle, errorSlot)
+    ];
+
+    if (done) {
+      return h("details", { class: "card test-card completed" },
+        h("summary", null, h("span", { class: "badge ok" }, "✓ " + test.completedOn), h("span", { class: "title" }, inline(test.title)), h("span", { class: "test-id" }, test.id)),
+        h("div", { class: "test-body" }, body));
+    }
+    return h("article", { class: "card test-card" },
+      h("div", { class: "card-head" }, h("h3", null, inline(test.title)), h("span", { class: "test-id" }, test.id)),
+      body);
+  }
+
+  function testsSection(entry) {
+    var section = h("section", { class: "feature-section" });
+    function draw(plan) {
+      entry.plan = plan;
+      var tests = allTests(plan);
+      var doneCount = tests.filter(function (test) { return test.completedOn; }).length;
+      clear(section);
+      add(section, [
+        h("div", { class: "feature-section-head" }, h("h2", null, entry.feature),
+          h("div", { class: "progress-inline" }, h("span", null, doneCount + " of " + tests.length + " complete"), bar(tests.length ? doneCount / tests.length : 0, entry.feature + " tests"))),
+        (plan.setup || []).length ? h("div", { class: "card", style: "margin-bottom:14px" }, h("span", { class: "label" }, "Before you start"),
+          h("ul", { class: "note-list" }, plan.setup.map(function (line) { return h("li", null, inline(line)); }))) : null,
+        (plan.groups || []).map(function (group) {
+          return h("div", null, h("h3", { class: "group-title" }, inline(group.title)),
+            h("div", { class: "stack" }, (group.tests || []).map(function (test) { return testCard(entry.feature, test, draw); })));
+        }),
+        (plan.notes || []).length ? h("div", { class: "card", style: "margin-top:14px" }, h("span", { class: "label" }, "Notes"),
+          h("ul", { class: "note-list" }, plan.notes.map(function (line) { return h("li", null, inline(line)); }))) : null
+      ]);
+    }
+    draw(entry.plan || {});
+    return section;
+  }
+
+  function renderTests(data) {
+    var withTests = (data || []).filter(function (entry) { return allTests(entry.plan).length; });
+    if (!withTests.length) {
+      return [pageHead("Manual tests", null), emptyView("No manual tests yet", [
+        "Claude writes them at a phase's **Tested by hand** step, into `docs/features/<name>/manual-tests.json`.",
+        "Run `/flow:feature` to reach that step; the tests show up here for you to tick off."])];
+    }
+    return [
+      pageHead("Manual tests", "Do each test as written, then mark it complete. Completed tests fold away with their date."),
+      withTests.map(testsSection)
+    ];
+  }
+
+  // ---------------------------------------------------------------- Review
+
+  var CHOICE_LABELS = {
+    keep: "Keep", Keep: "Keep",
+    suggestion: "Use suggestion", UseSuggestion: "Use suggestion",
+    old: "Use old wording", UseBefore: "Use old wording",
+    rewrite: "Rewrite", Rewrite: "Rewrite"
+  };
+  var CHOICE_TO_API = { Keep: "keep", UseSuggestion: "suggestion", UseBefore: "old", Rewrite: "rewrite" };
+
+  function isAnswered(entry) { return !!(entry.answer && entry.answer.choice); }
+
+  var reviewSeq = 0;
+
+  function answerForm(feature, entry, onSaved) {
+    var answer = entry.answer || {};
+    var selected = CHOICE_TO_API[answer.choice] || answer.choice || null;
+    var name = "choice-" + (++reviewSeq);
+    var options = [["keep", "Keep"]];
+    if (entry.suggestion) options.push(["suggestion", "Use suggestion"]);
+    if (entry.before) options.push(["old", "Use old wording"]);
+    options.push(["rewrite", "Rewrite"]);
+
+    var rewriteText = h("textarea", { rows: "2", "aria-label": "Your wording" });
+    rewriteText.value = answer.text || entry.current || "";
+    var rewriteRow = h("div", { hidden: selected !== "rewrite" }, h("label", { class: "label" }, "Your wording"), rewriteText);
+    var noteText = h("textarea", { rows: "2", placeholder: "Optional note for Claude", "aria-label": "Note" });
+    noteText.value = answer.note || "";
+    var saveButton = h("button", { class: "btn primary", type: "submit" }, isAnswered(entry) ? "Update answer" : "Save answer");
+    var status = h("span", { class: "inline-error", role: "alert" });
+
+    var radios = options.map(function (option) {
+      var input = h("input", { type: "radio", name: name, value: option[0] });
+      input.checked = option[0] === selected;
+      input.addEventListener("change", function () {
+        selected = option[0];
+        rewriteRow.hidden = selected !== "rewrite";
+        if (selected === "rewrite") rewriteText.focus();
+      });
+      return h("label", { class: "choice" }, input, h("span", null, option[1]));
+    });
+
+    var form = h("form", { class: "stack", style: "gap:10px" },
+      h("fieldset", { class: "choices" }, h("legend", null, "Your answer"), radios),
+      rewriteRow,
+      h("div", null, h("label", { class: "label" }, "Note"), noteText),
+      h("div", { class: "form-row" }, saveButton, status));
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      status.textContent = "";
+      if (!selected) { status.textContent = "Pick one of the choices first."; return; }
+      var body = { feature: feature, id: entry.id, choice: selected };
+      if (selected === "rewrite") {
+        if (!rewriteText.value.trim()) { status.textContent = "Write the wording you want."; return; }
+        body.text = rewriteText.value;
+      }
+      if (noteText.value.trim()) body.note = noteText.value;
+      saveButton.disabled = true;
+      api("/api/review/answer", body).then(function (entries) {
+        toast("Answer saved");
+        onSaved(feature, entries);
+      }, function (error) {
+        status.textContent = error.message;
+        saveButton.disabled = false;
+      });
+    });
+    return form;
+  }
+
+  function entryCard(feature, entry, onSaved) {
+    var answer = entry.answer || {};
+    var state;
+    if (entry.appliedOn) state = h("span", { class: "badge ok" }, "Applied " + entry.appliedOn);
+    else if (isAnswered(entry)) state = h("span", { class: "badge accent" }, "Answered, Claude applies it next");
+    else state = h("span", { class: "badge warn" }, "Waiting on you");
+
+    var savedLine = isAnswered(entry) || answer.note
+      ? h("div", { class: "answer-line" }, h("strong", null, CHOICE_LABELS[answer.choice] || answer.choice || "No choice yet"),
+          answer.answeredOn ? " on " + answer.answeredOn : null,
+          answer.text ? [": “", answer.text, "”"] : null,
+          answer.note ? h("div", { class: "notes" }, "Note: ", answer.note) : null)
+      : null;
+
+    return h("article", { class: "card entry" },
+      h("div", { class: "card-head" },
+        h("div", { class: "entry-where" }, h("span", { class: "badge outline" }, feature), h("strong", null, entry.screen || "Screen"), entry.place ? ["›", entry.place] : null),
+        state),
+      h("div", { class: "wording" },
+        h("div", { class: "quote current" }, h("span", { class: "label" }, "Now"), h("p", null, entry.current || "")),
+        entry.before ? h("div", { class: "quote" }, h("span", { class: "label" }, "Your old wording"), h("p", null, entry.before)) : null,
+        entry.suggestion ? h("div", { class: "quote" }, h("span", { class: "label" }, "Suggestion"), h("p", null, entry.suggestion)) : null),
+      entry.notes ? h("div", { class: "notes" }, inline(entry.notes)) : null,
+      (entry.files || []).length ? h("div", { class: "files" }, h("span", null, "In"), entry.files.map(function (file) { return h("code", null, file); })) : null,
+      savedLine,
+      entry.appliedOn ? null : answerForm(feature, entry, onSaved));
+  }
+
+  function renderReview(data) {
+    var all = [];
+    (data || []).forEach(function (group) {
+      (group.entries || []).forEach(function (entry) { all.push({ feature: group.feature, entry: entry }); });
+    });
+    if (!all.length) {
+      return [pageHead("Wording review", null), emptyView("No wording to review", [
+        "When a phase adds or changes text people see, Claude lists it in `docs/features/<name>/wording-review.json`.",
+        "It shows here for you to keep, swap or rewrite."])];
+    }
+
+    var container = h("div");
+    function onSaved(feature, entries) {
+      (cache.review || []).forEach(function (group) { if (group.feature === feature) group.entries = entries; });
+      clear(mainEl);
+      add(mainEl, renderReview(cache.review));
+    }
+
+    var waiting = all.filter(function (item) { return !isAnswered(item.entry); });
+    var answered = all.filter(function (item) { return isAnswered(item.entry) && !item.entry.appliedOn; });
+    var applied = all.filter(function (item) { return item.entry.appliedOn; });
+    function cards(items) {
+      return h("div", { class: "stack" }, items.map(function (item) { return entryCard(item.feature, item.entry, onSaved); }));
+    }
+
+    add(container, [
+      pageHead("Wording review", "Every piece of text a phase adds or changes waits on your answer. Claude applies it in the next session."),
+      block("Waiting on you (" + waiting.length + ")", null, waiting.length ? cards(waiting) : h("div", { class: "card state" }, h("p", null, "All answered. Nice."))),
+      answered.length ? block("Answered, not applied yet (" + answered.length + ")", null, cards(answered)) : null,
+      applied.length ? block("Applied (" + applied.length + ")", null,
+        h("details", { class: "more" }, h("summary", null, "Show applied wording"), h("div", { style: "margin-top:12px" }, cards(applied)))) : null
+    ]);
+    return [container];
+  }
+
+  // ---------------------------------------------------------------- Usage
+
+  function sumTokens(tokens) {
+    if (typeof tokens === "number") return tokens;
+    if (!tokens || typeof tokens !== "object") return 0;
+    return Object.keys(tokens).reduce(function (total, key) { return total + (Number(tokens[key]) || 0); }, 0);
+  }
+
+  function simpleTable(headers, rows, numeric) {
+    return h("div", { class: "card table-card" }, h("div", { class: "table-wrap" }, h("table", null,
+      h("thead", null, h("tr", null, headers.map(function (header, index) { return h("th", { class: numeric && numeric[index] ? "num" : null, scope: "col" }, header); }))),
+      h("tbody", null, rows.map(function (row) {
+        return h("tr", null, row.map(function (cell, index) { return h("td", { class: numeric && numeric[index] ? "num" : null }, cell); }));
+      })))));
+  }
+
+  function humanise(key) {
+    return String(key).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); });
+  }
+
+  function objectsTable(items) {
+    var keys = [];
+    items.forEach(function (item) { Object.keys(item || {}).forEach(function (key) { if (keys.indexOf(key) < 0) keys.push(key); }); });
+    var numeric = keys.map(function (key) { return items.every(function (item) { return typeof item[key] === "number" || item[key] === undefined; }); });
+    return simpleTable(keys.map(humanise), items.map(function (item) {
+      return keys.map(function (key) {
+        var value = item[key];
+        return typeof value === "object" && value !== null ? JSON.stringify(value) : formatNumber(value);
+      });
+    }), numeric);
+  }
+
+  var VERSION_METRICS = [
+    ["first", "First used", false],
+    ["sessions", "Sessions", true],
+    ["medianRequests", "Median requests", true],
+    ["maxRequests", "Most requests", true],
+    ["peakContext", "Largest context", true],
+    ["tokensPerRequest", "Tokens per request", true],
+    ["compactions", "Compactions", true]
+  ];
+
+  function versionsComparison(versions) {
+    var headers = ["Metric"].concat(versions.map(function (version) { return version.version || "(none)"; }));
+    var numeric = headers.map(function (_, index) { return index > 0; });
+    var known = VERSION_METRICS.filter(function (metric) { return versions.some(function (version) { return metric[0] in version; }); });
+    var rows = known.map(function (metric) {
+      return [h("strong", null, metric[1])].concat(versions.map(function (version) {
+        return metric[2] ? formatNumber(version[metric[0]]) : String(version[metric[0]] || "");
+      }));
+    });
+    return simpleTable(headers, rows, numeric);
+  }
+
+  function longTable(long) {
+    if (long.length && typeof long[0] === "object" && ("tokens" in long[0] || "end" in long[0])) {
+      return simpleTable(["Ended", "Branch", "Phase", "Requests", "Largest context", "Compactions", "Tokens"],
+        long.map(function (entry) {
+          var compactions = Array.isArray(entry.compactions) ? entry.compactions.length : (entry.compactions || 0);
+          return [String(entry.end || "").slice(0, 10), entry.branch || "", entry.phase || "", formatNumber(entry.requests),
+            formatNumber(entry.peakContext || 0), String(compactions), formatNumber(sumTokens(entry.tokens))];
+        }), [false, false, false, true, true, true, true]);
+    }
+    return objectsTable(long);
+  }
+
+  function filesTable(files) {
+    var rows = files.map(function (item) {
+      var path = Array.isArray(item) ? item[0] : (item.path || item.file || "");
+      var read = Array.isArray(item) ? item[1] : item;
+      var readAgain = typeof read.readAgain === "number" ? read.readAgain : (read.reads || 0) - (read.sessions || 0);
+      return [h("code", null, path), formatNumber(read.sessions || 0), formatNumber(read.reads || 0), formatNumber(readAgain), formatNumber(read.chars || 0)];
+    });
+    return simpleTable(["File", "Sessions", "Reads", "Read again", "Characters"], rows, [false, true, true, true, true]);
+  }
+
+  function figure(label, value, hint, hero) {
+    return h("div", { class: "card figure" + (hero ? " hero" : "") }, h("span", { class: "label" }, label), h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
+  }
+
+  function renderUsage(data) {
+    if (!data || !data.sessions) {
+      return [pageHead("Usage", null), emptyView("No sessions logged yet", [
+        "The SessionEnd hook logs every session's size to `docs/ai-usage/sessions/`. Finish a session in Claude Code and it shows here.",
+        "Then run `/flow:ai-tune` to turn the numbers into proposals."])];
+    }
+    var versions = data.versions || [];
+    var long = data.long || [];
+    var files = data.files || [];
+    var images = data.images || {};
+    var unused = data.unused || [];
+    var share = typeof data.longShare === "number" ? data.longShare : 0;
+    return [
+      pageHead("Usage", "What sessions here cost, from `docs/ai-usage/sessions/`. Run `/flow:ai-tune` to turn this into proposals."),
+      h("div", { class: "figures" },
+        figure("Long sessions' share of all tokens", share + "%", "Sessions past the request limit or with a compaction. Keep to one phase per session.", true),
+        figure("Sessions logged", formatNumber(data.sessions), (data.first || "") + (data.last ? " to " + data.last : "")),
+        figure("Long sessions", String(long.length), long.length ? "Listed below" : "None so far"),
+        figure("Images read", formatNumber(images.count || 0), "in " + plural(images.sessions || 0, "session", "sessions")),
+        figure("Reads outside the repo", formatNumber(data.outsideRepo || 0), null)),
+      block("Framework versions, side by side", "Each version is a hash of the plugin and this repo's Claude files. Compare per request, not per session.",
+        versions.length ? versionsComparison(versions) : h("p", { class: "notes" }, "No versions yet.")),
+      block("Long sessions", null, long.length ? longTable(long) : h("p", { class: "notes" }, "None.")),
+      block("Files read, largest first", null, files.length ? filesTable(files) : h("p", { class: "notes" }, "No file reads logged.")),
+      block("Where to look rows no session read lately", "Rows of CLAUDE.md's **Where to look** table that recent sessions never opened. Candidates to trim.",
+        unused.length ? h("div", { class: "card" }, h("ul", { class: "note-list" }, unused.map(function (cell) { return h("li", null, inline(cell)); })))
+          : h("p", { class: "notes" }, "Every row was read recently."))
+    ];
+  }
+
+  // ---------------------------------------------------------------- Repo tabs
+
+  function renderRepoTab(data, tabId) {
+    var panel = actionsPanel(tabId);
+    if (data.format === "html") {
+      var src = String(data.content || "");
+      if (src.indexOf("/repo-tab/") !== 0) return [errorView("This tab's page address doesn't look right.")];
+      mainEl.classList.add("wide");
+      return [
+        panel ? h("div", { class: "repo-actions" }, panel) : null,
+        h("iframe", { class: "repo-frame", src: src + "?token=" + encodeURIComponent(TOKEN), title: data.title || tabId, sandbox: "allow-scripts allow-forms allow-popups allow-modals" })
+      ];
+    }
+    return [
+      panel ? h("div", { style: "margin-bottom:20px" }, panel) : null,
+      h("div", { class: "card", style: "padding:24px 28px" }, md(data.content || ""))
+    ];
+  }
+
+  // ---------------------------------------------------------------- Tabs and routing
+
+  var BUILTIN = {
+    guide: { path: "/api/guide", render: renderGuide },
+    features: { path: "/api/features", render: renderFeatures },
+    tests: { path: "/api/tests", render: renderTests },
+    review: { path: "/api/review", render: renderReview },
+    usage: { path: "/api/usage", render: renderUsage }
+  };
+
+  function tabSpec(tab) {
+    if (tab.kind === "builtin" && BUILTIN[tab.id]) return BUILTIN[tab.id];
+    return {
+      path: "/api/tab/" + encodeURIComponent(tab.id),
+      render: function (data) { return renderRepoTab(data, tab.id); }
+    };
+  }
+
+  function drawTabs() {
+    clear(tabsEl);
+    meta.tabs.forEach(function (tab) {
+      var link = h("a", { class: "tab", href: "#" + encodeURIComponent(tab.id), "aria-current": tab.id === currentTab ? "page" : null }, tab.title || tab.id);
+      tabsEl.appendChild(link);
+    });
+  }
+
+  function show(tabId, refresh) {
+    var tab = meta.tabs.filter(function (t) { return t.id === tabId; })[0] || meta.tabs[0];
+    currentTab = tab.id;
+    drawTabs();
+    document.title = (tab.title || tab.id) + " · " + (meta.repo || "flow board");
+    var spec = tabSpec(tab);
+    mainEl.classList.remove("wide");
+    if (refresh) delete cache[tab.id];
+
+    function paint(data) {
+      if (currentTab !== tab.id) return;
+      clear(mainEl);
+      mainEl.classList.remove("wide");
+      add(mainEl, spec.render(data));
+    }
+
+    if (cache[tab.id] !== undefined) { paint(cache[tab.id]); return; }
+    clear(mainEl);
+    mainEl.appendChild(loadingView("Loading " + (tab.title || tab.id) + "…"));
+    api(spec.path).then(function (data) {
+      cache[tab.id] = data;
+      paint(data);
+    }, function (error) {
+      if (currentTab !== tab.id) return;
+      clear(mainEl);
+      mainEl.appendChild(errorView(error.message, function () { show(tab.id, true); }));
+    });
+  }
+
+  function currentHashTab() {
+    var id = decodeURIComponent(location.hash.replace(/^#/, ""));
+    return id || (meta.tabs[0] && meta.tabs[0].id);
+  }
+
+  function drawMeta() {
+    document.getElementById("repo-name").textContent = meta.repo || "this repo";
+    var chips = document.getElementById("meta-chips");
+    clear(chips);
+    if (meta.branch) chips.appendChild(h("span", { class: "chip", title: "Current branch" }, "branch ", h("strong", null, meta.branch)));
+    if (meta.pluginVersion) chips.appendChild(h("span", { class: "chip", title: "flow plugin version" }, "flow ", h("strong", null, "v" + meta.pluginVersion)));
+    chips.appendChild(h("button", { class: "btn ghost small", type: "button", title: "Reload this tab from the files", onclick: function () { show(currentTab, true); } }, "↻ Refresh"));
+  }
+
+  function measureTopbar() {
+    var height = document.getElementById("topbar").offsetHeight;
+    document.documentElement.style.setProperty("--topbar-h", height + "px");
+  }
+
+  function start() {
+    api("/api/meta").then(function (data) {
+      meta = data;
+      if (!meta.tabs || !meta.tabs.length) meta.tabs = [{ id: "guide", title: "Guide", kind: "builtin" }];
+      drawMeta();
+      return api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; });
+    }).then(function () {
+      measureTopbar();
+      window.addEventListener("resize", measureTopbar);
+      window.addEventListener("hashchange", function () { show(currentHashTab()); });
+      show(currentHashTab());
+    }, function (error) {
+      clear(mainEl);
+      mainEl.appendChild(errorView(error.message, function () { location.reload(); }));
+    });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
