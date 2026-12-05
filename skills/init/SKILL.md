@@ -41,7 +41,7 @@ Set out each file and what it will hold, then wait for a yes.
 | `.claude/flow/project.md` | `templates/project.md`, filled in: the quiet commands, the risks found, the extra steps (how database changes are applied, where manual tests run, where how-to docs live) | Add what is missing |
 | `docs/system.md` | `templates/system.md`, with the parts and areas found | Leave it, and add a **Where to look** table if it has none |
 | `docs/backlog.md`, `docs/todo.md` | `templates/backlog.md`, `templates/todo.md` | Leave them |
-| `.claude/settings.json` | Merge `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "250000" }` and `"attribution": { "commit": "", "pr": "" }`, so no commit or pull request credits Claude | Keep every other key. If a value is already set, ask before changing it |
+| `.claude/settings.json` | Merge `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "250000" }` and `"attribution": { "commit": "", "pr": "" }`, so no commit or pull request credits Claude. If `extraKnownMarketplaces` has the plugin's marketplace, set `"autoUpdate": true` on it, so every repo picks up new versions | Keep every other key. If a value is already set, ask before changing it |
 | `scripts/test`, `scripts/build` | Only if the user wants them: see step 3 | Leave them |
 
 The compact window makes a long session compact at 250k tokens instead of the model's much larger default,

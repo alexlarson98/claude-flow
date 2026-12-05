@@ -45,8 +45,13 @@ claude plugin install flow@claude-flow --scope project
 
 This writes `extraKnownMarketplaces` and `enabledPlugins` into the repo's `.claude/settings.json`. Commit it.
 
-To update, run `claude plugin marketplace update claude-flow`, or use the `/plugin` screen. The version is in
-`.claude-plugin/plugin.json`.
+Then add `"autoUpdate": true` to the `claude-flow` entry under `extraKnownMarketplaces` (`/flow:init` does
+this). Third-party marketplaces don't update on their own otherwise. With it, Claude Code checks within ten
+minutes of a session's first message, installs a new version and says "Plugin updated"; `/reload-plugins` loads
+it at once, or the next session does. Every repo on the plugin then runs the same version.
+
+To update by hand, run `claude plugin marketplace update claude-flow`, then `claude plugin update flow@claude-flow`.
+The version is in `.claude-plugin/plugin.json`.
 
 ## Set a repo up
 
