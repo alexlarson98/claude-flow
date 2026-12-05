@@ -272,6 +272,28 @@ class LogSessionsTests(unittest.TestCase):
         self.assertIn("suggestions.md: 2. Suggest /flow:suggest", run.stdout)
 
     @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_prints_the_owners_words(self):
+        self.write_repo_file(".claude/flow/project.md", "# Project")
+        self.write_repo_file(".claude/flow/words.md", "# Our words\r\n\r\n| The owner says | Meaning | Not |\r\n"
+                                                      "|---|---|---|\r\n| dev tools | The local test app | button server |\r\n")
+
+        run = self.run_session_status()
+
+        self.assertIn("never a word from Not", run.stdout)
+        self.assertIn("| dev tools | The local test app | button server |\n", run.stdout)
+        self.assertEqual(run.stdout.count("| The owner says"), 1)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_session_status_says_nothing_of_an_empty_word_list(self):
+        self.write_repo_file(".claude/flow/project.md", "# Project")
+        with open(os.path.join(SCRIPTS, "..", "templates", "words.md"), encoding="utf-8") as template:
+            self.write_repo_file(".claude/flow/words.md", template.read())
+
+        run = self.run_session_status()
+
+        self.assertEqual(run.stdout, "")
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
     def test_session_status_prints_the_branch_feature(self):
         subprocess.run(["git", "checkout", "-q", "-b", "fix/thing"], cwd=self.repo, check=True)
         self.write_repo_file("docs/features/thing/progress.md", "**Current phase:** 2\nNext: build it\n")

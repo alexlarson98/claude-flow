@@ -18,7 +18,9 @@ steps below wherever they apply, and win where they disagree with this skill or 
 
 - **Nothing is built, migrated or committed without the owner's yes.** A yes to the plan is not a yes to
   a phase; each phase's design gets its own.
-- Write the docs for the owner: plain words, tables over prose, no jargon labels.
+- **Write in the owner's words** ([writing.md](writing.md)): in chat, the docs, questions, findings and tests.
+  Use `.claude/flow/words.md`, never a word from its **Not** column, and add a row the moment the owner's word
+  and yours differ. No made-up labels; an id follows a description, never replaces it. Tables over prose.
 - **Anything the owner has to settle goes to `questions.json` as well as chat**
   ([formats.md](formats.md#questionsjson)): a design choice, a finding that changes the plan, anything outside
   the agreed plan. Give it options and a recommendation. When the owner answers in chat, write the answer with
@@ -75,6 +77,9 @@ Write `docs/features/<name>/` from the templates:
 - `decisions.md`: dated, newest first.
 - `references/`: outside facts the plan relies on, with source and a verified box each.
 
+Name the design's parts in the owner's words. A part that needs a new name gets one the owner agrees to, and
+a row in `.claude/flow/words.md`.
+
 Link it from its epic in `docs/backlog.md`. Then summarise the plan in chat and list the decisions the
 owner has to make, each with a recommendation, and write them to `questions.json`.
 
@@ -120,8 +125,11 @@ existing behaviour it affects. Wait for a yes.
    covers.
 2. Check each finding in the code yourself. Drop the ones that are wrong.
 3. Add the rest to `reviews.md` under a dated heading, as `- [ ] **Breaking change.** …`,
-   `- [ ] **Missing test.** …` or `- [ ] **Structure.** …`.
+   `- [ ] **Missing test.** …` or `- [ ] **Structure.** …`. Rewrite each in the owner's words: what goes
+   wrong for them, and when. The code names go after, for finding it.
 4. Fix them, run the tests they affect, and tick them. Ask the owner about any that change the agreed design.
+5. Check what the phase wrote for the owner against [writing.md](writing.md): its docs, questions, tests and
+   wording notes. Fix any made-up label, code name used as a word, or word from the **Not** column.
 
 Then report what changed, the test results, what the review found, and anything not verified.
 

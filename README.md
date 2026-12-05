@@ -74,6 +74,7 @@ before writing it, and waits for your yes. It merges into files that exist and n
 | `.claude/flow/project.md` | This repo's commands, risks and extra steps (below) |
 | `docs/system.md` | The repo's parts and where their code lives |
 | `docs/backlog.md`, `docs/todo.md` | Epics and their order; work put off until later |
+| `.claude/flow/words.md` | Your words for things in this repo, which Claude uses with you (below) |
 | `.claude/settings.json` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` at 250000, and empty commit and PR attribution |
 | `.gitignore`, `.gitattributes` | Ignored: `.claude/settings.local.json`, the usage log (`docs/ai-usage/`), the suggestions notepad and `framework-paths`. Shell scripts kept with LF endings |
 | `.claude/flow/board/` | `board.json` with the Tests tab on, and `actions.json` for the test buttons |
@@ -84,6 +85,21 @@ merge, no credit to Claude, and nothing committed but what the project needs: no
 
 Run it again at any time: it checks each piece, stops when everything is there, and otherwise offers only what
 is missing. Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
+
+## Our words
+
+What makes Claude's writing hard to follow is usually not its length but its words: a label it made up, a class
+name used as if it were a word, or its own name for something you call something else. So flow keeps your words
+in `.claude/flow/words.md`:
+
+| The owner says | Meaning | Not |
+|---|---|---|
+| dev tools | The local app with the test buttons | button server |
+
+The session start prints it, and Claude uses your word and never one from **Not**. When Claude's word isn't
+yours, say so: it adds the row and uses yours from then on. It adds rows itself when you ask what one of its
+words means, or when you agree a name for a new part of a plan. The rules and examples are in
+`skills/feature/writing.md`, and the phase review checks what each phase wrote against them.
 
 ## Working with it
 

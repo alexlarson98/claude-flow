@@ -34,6 +34,13 @@ if [ "${waiting:-0}" -gt 0 ]; then
     echo "Plugin suggestions waiting in .claude/flow/suggestions.md: $waiting. Suggest /flow:suggest to send them."
 fi
 
+words=$(grep '^|' .claude/flow/words.md 2> /dev/null | grep -v -e '^| The owner says' -e '^|---' | tr -d '\r')
+if [ -n "$words" ]; then
+    echo "The owner's words, from .claude/flow/words.md. Use them with the owner, and never a word from Not:"
+    echo "| The owner says | Meaning | Not |"
+    echo "$words"
+fi
+
 # Last, so a slow log never costs the status above. Reads the hook's input on stdin.
 if [ -n "$python" ]; then
     "$python" "$scripts/log_sessions.py" --hook start
