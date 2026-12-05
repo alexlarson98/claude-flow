@@ -68,7 +68,7 @@ tab the button shows on (default `guide`); `confirm` is a question asked before 
 
 Repo tabs: each `.md` or `.html` file in `.claude/flow/board/` is a tab, titled from its first `#` heading or
 `<title>`, ordered by file name. A leading number such as `10-deploy.md` orders them and is dropped from the id.
-An id a built-in tab or an earlier repo tab already has gets a suffix: `tests-2`, `tests-3`.
+An id a built-in tab or an earlier repo tab already has, or `review` (a built-in tab until 0.6.1), gets a suffix: `tests-2`, `review-2`.
 
 JSON files are written back with two-space indent, their field order kept, non-ASCII as is, and the file's
 own line endings, so a diff shows only what changed.

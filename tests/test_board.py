@@ -566,6 +566,7 @@ class RepoTabIdTests(unittest.TestCase):
             write(root, ".claude/flow/board/20-tests.html", "<title>Second</title>")
             write(root, ".claude/flow/board/30-guide.md", "# Third\n")
             write(root, ".claude/flow/board/notes.md", "# Fourth\n")
+            write(root, ".claude/flow/board/review.md", "# Fifth\n")
 
             ids = [(tab["id"], tab["file"]) for tab in board.repo_tabs(root)]
             second = board.repo_tab(root, "tests-3")
@@ -573,7 +574,7 @@ class RepoTabIdTests(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
 
         self.assertEqual(ids, [("tests-2", "10-tests.md"), ("tests-3", "20-tests.html"), ("guide-2", "30-guide.md"),
-                               ("notes", "notes.md")])
+                               ("notes", "notes.md"), ("review-2", "review.md")])
         self.assertEqual((second["title"], second["content"]), ("Second", "/repo-tab/20-tests.html"))
 
 
