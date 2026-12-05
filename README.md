@@ -75,12 +75,12 @@ before writing it, and waits for your yes. It merges into files that exist and n
 | `docs/system.md` | The repo's parts and where their code lives |
 | `docs/backlog.md`, `docs/todo.md` | Epics and their order; work put off until later |
 | `.claude/settings.json` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` at 250000, and empty commit and PR attribution |
-| `.gitignore`, `.gitattributes` | `.claude/settings.local.json` ignored; shell scripts kept with LF endings |
+| `.gitignore`, `.gitattributes` | Ignored: `.claude/settings.local.json`, the usage log (`docs/ai-usage/`), the suggestions notepad and `framework-paths`. Shell scripts kept with LF endings |
 | `.claude/flow/board/` | `board.json` with the Tests tab on, and `actions.json` for the test buttons |
 | `scripts/test`, `scripts/build` | Only if you want them: quiet scripts that print the failures, the totals and the log's path |
 
 CLAUDE.md's **Git** section sets the rules: a branch per feature, commits only on your yes, a pull request you
-merge, no credit to Claude, and no secrets or personal files committed.
+merge, no credit to Claude, and nothing committed but what the project needs: no secrets, personal files or usage log.
 
 Run it again at any time: it checks each piece, stops when everything is there, and otherwise offers only what
 is missing. Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
@@ -155,7 +155,7 @@ What only fits this repo. The skill and both agents read it.
 
 | What | Where |
 |---|---|
-| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Commit it |
+| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Git-ignored: it stays on your machine |
 | The last session's size | Printed at each start, with a warning past 450 requests or any compaction: keep to one phase per session |
 | The report | `python scripts/summarise.py`, run by `/flow:ai-tune`, which never reads the raw log |
 | Tuning history | `docs/ai-usage/tuning.md`: each change made, its framework version, and later whether it helped |

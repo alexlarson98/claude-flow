@@ -31,10 +31,10 @@ Read a doc when its row applies, and only the part you need.
 - Commit only when the owner says yes. Then push and open a pull request; the owner merges. Never force-push.
 - No commit or pull request credits Claude: no `Co-Authored-By` trailer, no "Generated with" line.
 - Look at `git status` before committing, and stage files by name. Leave out changes the work didn't make.
-- Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`. If one is staged,
-  stop and say so.
-- Do commit what flow keeps in the repo: `docs/features/`, `docs/ai-usage/sessions/`, `.claude/settings.json`
-  and `.claude/flow/`.
+- Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`, `docs/ai-usage/`,
+  `.claude/flow/suggestions.md`, `.claude/flow/framework-paths`. If one is staged, stop and say so.
+- Commit only what the project needs from flow: `docs/features/`, `.claude/settings.json`,
+  `.claude/flow/project.md` and `.claude/flow/board/`.
 
 ## Code style
 

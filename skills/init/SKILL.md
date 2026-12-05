@@ -69,12 +69,15 @@ so a session doesn't carry its whole history into every turn.
 
 ### Git
 
-Claude Code doesn't ignore its own personal files, so `.gitignore` gets:
+Claude Code doesn't ignore its own personal files, and flow's usage log and suggestions notepad belong to the
+machine, not the project, so `.gitignore` gets:
 
 ```
 # flow
 .claude/settings.local.json
-docs/ai-usage/sessions/*.tmp
+.claude/flow/suggestions.md
+.claude/flow/framework-paths
+docs/ai-usage/
 ```
 
 and `.gitattributes`, so the shell scripts keep working when checked out on Windows:
@@ -86,8 +89,8 @@ scripts/test text eol=lf
 scripts/build text eol=lf
 ```
 
-Leave out the `scripts/` lines when the repo has no quiet scripts. If `.claude/settings.local.json` is already
-tracked, say so and offer `git rm --cached .claude/settings.local.json`; never delete the file itself. The git rules
+Leave out the `scripts/` lines when the repo has no quiet scripts. If any of these is already tracked, say so and
+offer `git rm -r --cached` for it, which keeps it on disk; never delete the file itself. The git rules
 themselves are CLAUDE.md's **Git** section.
 
 ## 3. Quiet test and build scripts
@@ -106,8 +109,6 @@ Put the commands, quiet or not, in project.md's **Commands**.
 ## 4. Finish
 
 - Say what was written, and what was left for the user to fill in.
-- Say to commit `docs/ai-usage/sessions/` as sessions are logged there: it is what `/flow:ai-tune` reads to
-  measure what the workflow costs.
 - Suggest `/flow:board` to see every skill, agent and hook, and ask whether the repo has its own tool for
   manual tests. If not, write `.claude/flow/board/board.json` turning on `tests`.
 - Ask what the manual tests' buttons will be, and fill in project.md's **Buttons**:
