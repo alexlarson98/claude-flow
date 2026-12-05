@@ -16,6 +16,7 @@ A project board can read these files, so their shape is a contract: add to them,
 | `references/` | Outside facts the feature relies on, each with its source and whether it has been checked |
 | `manual-tests.json` | The manual tests |
 | `wording-review.json` | Wording waiting on the owner |
+| `questions.json` | Questions for the owner, with their answers |
 
 ## What a board reads
 
@@ -28,8 +29,10 @@ A project board can read these files, so their shape is a contract: add to them,
 | `features/<name>/reviews.md`, the checkboxes | Review findings to settle: the bold kind, then the text |
 | `features/<name>/manual-tests.json` | The feature's manual tests |
 | `features/<name>/wording-review.json` | The feature's wording, and what is unanswered |
-| `backlog.md`, the **Order** table | Features not started |
-| `todo.md`, the checkboxes | Work put off until later |
+| `features/<name>/questions.json` | The questions waiting on the owner, answered on the board or in chat |
+| `features/<name>/decisions.md`, each dated `## ` heading and its list | The feature's decisions, newest first |
+| `backlog.md`, the **Order** table | Epics not started (below) |
+| `todo.md`, the checkboxes under each heading | Work put off until later (below) |
 
 ## README phases
 
@@ -68,7 +71,8 @@ A dated heading per review, then one checkbox per finding, ticked once fixed:
 
 ## decisions.md and references/
 
-`decisions.md`: `## <date>: <the decision> (<who settled it>)`, newest first, each with its reason.
+`decisions.md`: `## <date>: <the decision> (<who settled it>)`, newest first, then one list item per point
+settled, each with its reason. A board shows the items under their heading.
 
 A file in `references/` names its source and date, then a table of facts with a `Checked` column: `[x]` with
 how it was checked, or `[ ]` when it comes from memory.
@@ -118,10 +122,55 @@ A test:
 
 Dates are `YYYY-MM-DD`. A note with no choice still needs an answer. Wording entries are not review findings.
 
+## questions.json
+
+`{ "questions": [ … ] }`. Everything Claude needs the owner to settle that wording doesn't cover: a design
+choice, a finding that changes the plan, anything outside the agreed plan.
+
+1. Claude adds the question, with its options and a recommendation, and asks it in chat too.
+2. The owner picks an option or **Other** with their own answer, on a board or in chat, and can leave a note. A
+   board saves `via: "board"`; Claude writes an answer given in chat with `via: "chat"`.
+3. Claude records the answer in `decisions.md`, dated and with its reason, and sets `recordedOn`. A recorded
+   question is settled; change it with a new decision, not a new answer.
+
+| Field | Holds |
+|---|---|
+| `id` | `Q1`, `Q2` and on, never reused in the same file |
+| `asked` | The date it was asked |
+| `phase` | The phase it came up in, as a string |
+| `question` | The question, one sentence |
+| `context` | What the owner needs to answer it. Markdown |
+| `options` | Each `{ id, label, detail? }`: `id` a short letter, `label` the choice, `detail` what it means |
+| `recommended` | The id of the option Claude recommends |
+| `answer` | `choice` (an option's `id`, or `other`), `text` for other, `note`, `answeredOn`, `via` (`board` or `chat`) |
+| `recordedOn` | Set by Claude once the answer is in `decisions.md` |
+
 ## Open items
 
 A feature's **Open** line lists, or says `nothing`:
 
 - unticked checkboxes in `reviews.md`
 - tests in `manual-tests.json` with no `completedOn`
+- questions in `questions.json` with no `answer.choice` (waiting on the owner), or answered with no `recordedOn`
 - wording entries with no `answer.choice` (waiting on the owner), or answered with no `appliedOn`
+
+## backlog.md and todo.md
+
+Both sit in `docs/`, outside any feature. `backlog.md`'s `## Order` heading (anything after `Order` is ignored)
+holds a table, one epic a row:
+
+```
+| # | Epic | Why now |
+|---|---|---|
+| 0 | [Odds pipeline](features/odds-pipeline/README.md) | The foundation |
+| 1 | [Leagues](#1-leagues) | The growth engine |
+| 2 | Dark mode | Players asked |
+```
+
+The epic is a link to its `## <number>. <Title>` section, a link into its feature folder, or a bare title. A board
+lists it under **Not started** until a feature folder has its name, its link's folder, or a README titled the
+same. A row with no number is skipped.
+
+`todo.md` is checklists under `## ` headings. Each item at the margin is one thing put off, its bold text the
+title and the rest why; indented lines continue it. A board lists the unticked ones under **To do**, by heading,
+and hides the ticked.

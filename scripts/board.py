@@ -24,9 +24,10 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from feature_files import (ApiError, answer_wording, complete_test, feature_status, last_logged, open_findings,
-                           open_tests, parse_phases, percent_done, progress_field, read_json, readme_description,
-                           readme_title, wording_answer)
+from feature_files import (ApiError, answer_question, answer_wording, backlog_epics, complete_test, feature_status,
+                           last_logged, open_findings, open_tests, parse_decisions, parse_phases, percent_done,
+                           progress_field, read_json, readme_description, readme_title, todo_sections,
+                           waiting_questions, wording_answer)
 from feature_status import open_counts
 from log_sessions import find_repo_root, finished_sessions, git, local_date, total_tokens, compactions_of
 from summarise import TOP_FILES, by_version, files_read, images_read, long_sessions, long_share, unused_rows
@@ -37,13 +38,20 @@ FONTS_FOLDER = os.path.join(BOARD_FOLDER, "fonts")
 FEATURES = os.path.join("docs", "features")
 REPO_BOARD = os.path.join(".claude", "flow", "board")
 PROJECT_FILE = os.path.join(".claude", "flow", "project.md")
+TODO_FILE = os.path.join("docs", "todo.md")
+BACKLOG_FILE = os.path.join("docs", "backlog.md")
 
 ACTION_TIMEOUT = 120
 OUTPUT_LINES = 200
 UNUSED_DAYS = 30
 MAX_BODY = 1_000_000
+GIT_TIMEOUT = 10
+LATEST_COMMITS = 12
+BRANCH_COMMITS = 100
 
-OPTIONAL_TABS = {"tests": "Manual tests", "review": "Wording", "usage": "Usage"}
+BUILTIN_TABS = {"guide": "Guide", "features": "Features", "review": "Review", "todo": "To do", "changes": "Changes",
+                "not-started": "Not started"}
+OPTIONAL_TABS = {"tests": "Manual tests", "usage": "Usage"}
 HOOK_SCRIPTS = {
     "session-status.sh": "Prints the branch's feature, its next step and what is open, then logs new sessions.",
     "log_sessions.py": "Logs the session that ended.",
@@ -101,8 +109,7 @@ def optional_tabs(root):
 
 
 def meta(root):
-    tabs = [{"id": "guide", "title": "Guide", "kind": "builtin"},
-            {"id": "features", "title": "Features", "kind": "builtin"}]
+    tabs = [{"id": tab_id, "title": title, "kind": "builtin"} for tab_id, title in BUILTIN_TABS.items()]
     tabs += optional_tabs(root)
     tabs += [{"id": tab["id"], "title": tab["title"], "kind": "repo"} for tab in repo_tabs(root)]
     return {
@@ -235,6 +242,12 @@ def feature_tests(folder):
     return open_tests(plan) if isinstance(plan, dict) else []
 
 
+def feature_questions(folder):
+    path = os.path.join(folder, "questions.json")
+    content = read_json(path) if os.path.isfile(path) else None
+    return waiting_questions(content.get("questions", [])) if isinstance(content, dict) else []
+
+
 def feature_summary(root, name, branch=None):
     folder = os.path.join(root, FEATURES, name)
     readme_path = os.path.join(folder, "README.md")
@@ -257,6 +270,8 @@ def feature_summary(root, name, branch=None):
         "open": open_counts(folder),
         "reviews": open_findings(read_optional_text(os.path.join(folder, "reviews.md")) or ""),
         "tests": feature_tests(folder),
+        "questions": feature_questions(folder),
+        "decisions": parse_decisions(read_optional_text(os.path.join(folder, "decisions.md")) or ""),
     }
 
 
@@ -294,6 +309,11 @@ def post_review_answer(root, body):
     return answer_wording(path, body.get("id"), answer)
 
 
+def post_question_answer(root, body):
+    path = feature_json_path(root, body.get("feature"), "questions.json")
+    return answer_question(path, body.get("id"), body.get("choice"), body.get("text"), body.get("note"))
+
+
 def tests_list(root):
     return [{"feature": name, "plan": plan} for name, plan in feature_files(root, "manual-tests.json")]
 
@@ -301,6 +321,109 @@ def tests_list(root):
 def review_list(root):
     return [{"feature": name, "entries": review.get("entries", [])}
             for name, review in feature_files(root, "wording-review.json")]
+
+
+def questions_list(root):
+    return [{"feature": name, "questions": content.get("questions", [])}
+            for name, content in feature_files(root, "questions.json") if isinstance(content, dict)]
+
+
+# --- To do, Not started and Changes ---------------------------------------------------------------------
+
+def todo(root):
+    return {"sections": todo_sections(read_optional_text(os.path.join(root, TODO_FILE)) or "")}
+
+
+def started_features(root):
+    """The features' folder names and titles, in lower case, which an epic with a feature already matches."""
+    started = set()
+    for name in feature_names(root):
+        title = readme_title(read_text(os.path.join(root, FEATURES, name, "README.md")))
+        started.update(text.lower() for text in (name, title) if text)
+    return started
+
+
+def backlog(root):
+    text = read_optional_text(os.path.join(root, BACKLOG_FILE)) or ""
+    return {"epics": backlog_epics(text, started_features(root))}
+
+
+def git_lines(root, *args):
+    """git's output as lines, or none when git fails or takes too long. Never takes the index lock: the page is
+    read while commits are being made."""
+    command = ["git", "--no-optional-locks", "-c", "core.quotePath=false", *args]
+    try:
+        result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+    return [line for line in result.stdout.splitlines() if line.strip()]
+
+
+def change_kind(status):
+    if "?" in status or "A" in status:
+        return "new"
+    if "D" in status:
+        return "deleted"
+    return "changed"
+
+
+def changed_file(line):
+    """A `git status --porcelain` line, `XY path`; a rename reads `old -> new`."""
+    path = line[3:].split(" -> ")[-1].strip().strip('"')
+    return {"path": path, "change": change_kind(line[:2])}
+
+
+def changed_areas(status_lines):
+    """The files grouped by their top folder, `Root` for files at the top, areas by name."""
+    areas = {}
+    for line in status_lines:
+        file = changed_file(line)
+        area = file["path"].split("/", 1)[0] if "/" in file["path"] else "Root"
+        areas.setdefault(area, []).append(file)
+    return [{"name": name, "files": areas[name]} for name in sorted(areas)]
+
+
+def default_branch(root):
+    """The remote's default branch, such as `origin/main`, else a local `main` or `master`, else empty. The remote
+    comes first because a local `main` is often behind it, which would list main's own commits as the branch's."""
+    remote_head = git_lines(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    if remote_head:
+        return remote_head[0].strip()
+    for ref in ("refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"):
+        if git_lines(root, "rev-parse", "--verify", "--quiet", ref):
+            return ref.split("/", 2)[-1]
+    return ""
+
+
+def commit_row(line):
+    parts = line.split("\t", 2) + ["", ""]
+    return {"hash": parts[0], "date": parts[1], "message": parts[2]}
+
+
+def branch_commits(root, branch):
+    """The branch's commits since it left the default branch, or the latest commits on the default branch itself."""
+    log_format = ["--date=short", "--format=%h%x09%ad%x09%s"]
+    base = default_branch(root)
+    base_name = base.split("/", 1)[-1] if base.startswith("origin/") else base
+    if base and branch and branch != base_name:
+        fork = git_lines(root, "merge-base", "HEAD", base)
+        if fork:
+            log = git_lines(root, "log", f"--max-count={BRANCH_COMMITS}", *log_format, f"{fork[0].strip()}..HEAD")
+            return base_name, [commit_row(line) for line in log]
+    log = git_lines(root, "log", f"--max-count={LATEST_COMMITS}", *log_format)
+    return "", [commit_row(line) for line in log]
+
+
+def changes(root):
+    branch_line = git_lines(root, "branch", "--show-current")
+    branch = branch_line[0].strip() if branch_line else ""
+    status = git_lines(root, "status", "--porcelain", "--untracked-files=all")
+    base, commits = branch_commits(root, branch)
+    return {"branch": branch, "base": base, "uncommitted": changed_areas(status), "commits": commits}
+
 
 
 # --- Usage ------------------------------------------------------------------------------------------------
@@ -373,7 +496,7 @@ def repo_tabs(root):
     if not os.path.isdir(folder):
         return []
     tabs = []
-    taken = {"guide", "features", *OPTIONAL_TABS}
+    taken = {*BUILTIN_TABS, *OPTIONAL_TABS}
     for name in sorted(os.listdir(folder)):
         stem, extension = os.path.splitext(name)
         tab_format = TAB_FORMATS.get(extension.lower())
@@ -466,12 +589,17 @@ GET_ROUTES = {
     "/api/features": features,
     "/api/tests": tests_list,
     "/api/review": review_list,
+    "/api/questions": questions_list,
     "/api/usage": usage,
     "/api/actions": action_list,
+    "/api/todo": todo,
+    "/api/changes": changes,
+    "/api/backlog": backlog,
 }
 POST_ROUTES = {
     "/api/tests/complete": post_test_complete,
     "/api/review/answer": post_review_answer,
+    "/api/questions/answer": post_question_answer,
 }
 
 

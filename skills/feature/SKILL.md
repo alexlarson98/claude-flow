@@ -19,7 +19,12 @@ steps below wherever they apply, and win where they disagree with this skill or 
 - **Nothing is built, migrated or committed without the owner's yes.** A yes to the plan is not a yes to
   a phase; each phase's design gets its own.
 - Write the docs for the owner: plain words, tables over prose, no jargon labels.
-- Record every settled question in `decisions.md` with its reason, the day it is settled.
+- **Anything the owner has to settle goes to `questions.json` as well as chat**
+  ([formats.md](formats.md#questionsjson)): a design choice, a finding that changes the plan, anything outside
+  the agreed plan. Give it options and a recommendation. When the owner answers in chat, write the answer with
+  `via: "chat"`. Wording keeps its own file.
+- Record every settled question in `decisions.md` with its reason, the day it is settled, and set the
+  question's `recordedOn`.
 - Mark anything taken from memory rather than checked as unverified in `references/`.
 - Keep each fact in one home: how-to steps in the repo's own docs (linked from the README), reasons in
   `decisions.md`, and one line per session in `progress.md`'s log.
@@ -45,10 +50,11 @@ step and carry on from there:
 | Shipped | 8 |
 
 Open with the same lines every time: the feature and phase, the steps done, what happens next, and an
-**Open** line (see [formats.md](formats.md#open-items)): unticked review findings, incomplete manual tests, and
-wording that is unanswered or answered but not applied. The plugin's session-start status prints it; work it
-out from the files when it is missing or stale. Answered wording goes straight to step 5's wording
-rule, whatever the phase's step.
+**Open** line (see [formats.md](formats.md#open-items)): unticked review findings, incomplete manual tests,
+questions unanswered or answered but not recorded, and wording unanswered or answered but not applied. The
+plugin's session-start status prints it; work it out from the files when it is missing or stale. Answered
+questions and wording come first, whatever the phase's step: record each question in `decisions.md`, and apply
+the wording by step 5's rule.
 
 ## 1. Understand
 
@@ -70,7 +76,7 @@ Write `docs/features/<name>/` from the templates:
 - `references/`: outside facts the plan relies on, with source and a verified box each.
 
 Link it from its epic in `docs/backlog.md`. Then summarise the plan in chat and list the decisions the
-owner has to make, each with a recommendation.
+owner has to make, each with a recommendation, and write them to `questions.json`.
 
 ## 3. Review with the owner
 
@@ -78,7 +84,9 @@ Loop until the owner is happy:
 
 - Answer each question directly, then update the README so it reads as the current plan, not a history.
 - When the owner's question shows a flaw in the plan, say so plainly and fix it.
-- Log each settled point in `decisions.md`, and each round in `progress.md`.
+- Each question you put to the owner goes in `questions.json` too. When they answer in chat, write it there
+  with `via: "chat"`; either way, log the settled point in `decisions.md` and set the question's `recordedOn`.
+- Log each round in `progress.md`.
 
 Before calling the plan ready, do a **durability review** and add a "Built to last" section:
 
@@ -91,7 +99,7 @@ Before calling the plan ready, do a **durability review** and add a "Built to la
 ## 4. Design each phase
 
 Run the `flow:code-scout` agent with the phase's goal, and design around what it finds. Then set out the
-design in chat: data and its shape, classes and their roles, tests, data changes, docs, branch name, and what
+design in chat (and each choice it leaves the owner in `questions.json`, recorded once settled): data and its shape, classes and their roles, tests, data changes, docs, branch name, and what
 existing behaviour it affects. Wait for a yes.
 
 ## 5. Build the phase

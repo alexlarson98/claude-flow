@@ -13,13 +13,18 @@ with a 4xx or 5xx status.
 | Request | Answers |
 |---|---|
 | `GET /?token=<token>` | `board/index.html`, with `window.FLOW_TOKEN` set |
-| `GET /api/meta` | `{ repo, branch, pluginVersion, tabs: [{ id, title, kind }] }`. `kind` is `builtin` or `repo`. Always `guide` and `features`, then the optional tabs `.claude/flow/board/board.json` turns on (`{ "tabs": ["tests", "review", "usage"] }`), then one per repo tab |
+| `GET /api/meta` | `{ repo, branch, pluginVersion, tabs: [{ id, title, kind }] }`. `kind` is `builtin` or `repo`. Always `guide`, `features`, `review`, `todo`, `changes` and `not-started`, then the optional tabs `.claude/flow/board/board.json` turns on (`{ "tabs": ["tests", "usage"] }`; a `review` there is ignored), then one per repo tab |
 | `GET /api/guide` | `{ skills: [Part], agents: [Part], hooks: [{ event, command, does }], project: string or null }`. `Part` is `{ name, invoke, source, description, body }`: `invoke` is `/flow:feature` for a plugin skill, `/migrate` for a repo skill, `flow:code-scout` for a plugin agent; `source` is `plugin` or `repo`; `body` is the Markdown after the frontmatter. `project` is `.claude/flow/project.md` as Markdown |
 | `GET /api/features` | `[Feature]`, from `docs/features/*/`, by folder name. See below |
 | `GET /api/tests` | `[{ feature, plan }]`: each `manual-tests.json` as it is |
 | `POST /api/tests/complete` | Body `{ feature, id, done }`. Sets the test's `completedOn` to today, or removes it. Answers the updated plan |
 | `GET /api/review` | `[{ feature, entries }]`: each `wording-review.json`'s entries |
-| `POST /api/review/answer` | Body `{ feature, id, choice, text?, note? }`, `choice` one of `keep`, `suggestion`, `old`, `rewrite`. Sets the entry's `answer` to `{ choice, text?, note?, answeredOn }`. Answers the updated entries |
+| `POST /api/review/answer` | Body `{ feature, id, choice, text?, note? }`, `choice` one of `keep`, `suggestion`, `old`, `rewrite`. Sets the entry's `answer` to `{ choice, text?, note?, answeredOn }`. Answers the updated entries. `400 bad-text` when `text` or `note` isn't a string |
+| `GET /api/questions` | `[{ feature, questions }]`: each `questions.json`'s questions, answered and recorded ones too |
+| `POST /api/questions/answer` | Body `{ feature, id, choice, text?, note? }`, `choice` one of the question's option ids or `other`. Sets the question's `answer` to `{ choice, text?, note?, answeredOn, via: "board" }`; `text` only for `other`. Answers the updated questions. `400 bad-choice` for another choice, `400 missing-text` for `other` without text, `400 bad-text` when `text` or `note` isn't a string, `404 unknown-question`, `404 unknown-feature`, `404 no-file`, `409 already-recorded` once it has a `recordedOn` |
+| `GET /api/todo` | `{ sections: [{ title, items: [{ title, detail }] }] }`: `docs/todo.md`'s unticked items at the margin under each `## ` heading, in file order. `title` is the item's bold text, else all of it, without a trailing `.` or `:`; `detail` the rest. Both keep their inline Markdown. A heading with nothing open is left out. No file is `{ sections: [] }` |
+| `GET /api/changes` | `{ branch, base, uncommitted: [{ name, files: [{ path, change }] }], commits: [{ hash, date, message }] }`. `uncommitted` is `git status --porcelain --untracked-files=all` grouped by top folder (`Root` for files at the top), areas by name; `change` is `new`, `deleted` or `changed`, a rename showing its new path. `base` is the default branch's name without `origin/` (from `origin/HEAD`, else `origin/main`, `origin/master`, `main`, `master`); off it, `commits` are the branch's since it left `base`, up to 100. On it, or with no default branch, `base` is empty and `commits` the latest 12. git runs without the index lock and with a 10 second limit; outside a repo everything is empty |
+| `GET /api/backlog` | `{ epics: [{ number, title, why, body }] }`: the rows of `docs/backlog.md`'s `## Order` table whose epic has no feature yet, that is no feature folder or README title matching the epic's title, or the folder its link points into. `why` keeps its inline Markdown; `body` is the Markdown under the `## ` heading the row links to (or `## <number>. <title>`), empty when there is none. No file is `{ epics: [] }` |
 | `GET /api/usage` | `{ sessions, first, last, versions: [...], long: [...], longShare, files: [...], images: {...}, outsideRepo, unused: [...] }`, from the same functions as `summarise.py` |
 | `GET /api/tab/<id>` | A repo tab: `{ id, title, format, content }`. `format` is `markdown` or `html`; for `html`, `content` is the URL `/repo-tab/<file>`, which the page shows in a frame with `?token=` added |
 | `GET /repo-tab/<file>?token=<token>` | The file from `.claude/flow/board/`, nothing outside it |
@@ -31,9 +36,11 @@ with a 4xx or 5xx status.
 ```
 { name, title, description, status, percent, updated, isBranch, currentPhase, nextStep,
   phases: [{ title, done, description, steps: [{ label, done, note }] }],
-  open: { reviews, tests, wording },
+  open: { reviews, tests, wording, questions, waiting },
   reviews: [{ kind, text }],
-  tests: [{ id, title, steps, expect, group }] }
+  tests: [{ id, title, steps, expect, group }],
+  questions: [Question],
+  decisions: [{ date, title, by, items: [text] }] }
 ```
 
 - `title` is README's `# ` heading, else the folder name; `description` its first paragraph after it, as plain text.
@@ -48,6 +55,13 @@ with a 4xx or 5xx status.
 - `reviews` are reviews.md's unticked findings: `kind` the bold text, `text` the rest.
 - `tests` are manual-tests.json's tests with no `completedOn`, each with its group's title; empty when the file is
   missing or not valid JSON. They are listed whether or not the Tests tab is on.
+- `open.wording` counts wording unanswered or not applied; `open.questions` the unanswered questions;
+  `open.waiting` what waits on the owner: unanswered questions and unanswered wording.
+- `questions` are questions.json's unanswered questions, oldest `asked` first, each as in the file
+  (formats.md's `questions.json`); empty when the file is missing or not valid JSON.
+- `decisions` are decisions.md's dated `## YYYY-MM-DD: Title (who)` headings in file order. `title` and `by` are
+  empty or null when the heading has none. `items` are the list items under each, or its paragraphs when it has
+  no list, with wrapped lines joined and inline Markdown kept. Text before the first dated heading is skipped.
 
 `.claude/flow/board/actions.json`: `{ "actions": [{ "id", "label", "command", "tab"?, "confirm"? }] }`. `tab` is the
 tab the button shows on (default `guide`); `confirm` is a question asked before running.

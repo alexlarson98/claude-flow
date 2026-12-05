@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>flow board</title>
+<title>Flow</title>
 <script>try { if (localStorage.getItem("flow-board-theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}</script>
 <script>window.FLOW_TOKEN = window.FLOW_TOKEN || "__FLOW_TOKEN__";</script>
 <style>
@@ -80,9 +80,9 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--raised); }
 
 /* The rail */
 .rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; min-width: 0; }
-.wordmark { display: block; padding: 0 12px; color: var(--text); font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-decoration: none; }
-.wordmark span { color: var(--accent-text); }
-.repo-name { margin: 0 0 18px; padding: 0 12px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.wordmark { display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--text); font-size: 20px; font-weight: 500; text-decoration: none; }
+.logo { flex: none; color: var(--accent-text); }
+.repo-name { margin: 2px 0 18px; padding: 0 12px 0 52px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .tabs { display: flex; flex-direction: column; gap: 2px; }
 .tab {
   display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
@@ -164,38 +164,43 @@ section.block > .block-lead { margin: -6px 0 14px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
 /* Guide */
-.intro { display: grid; gap: 16px; grid-template-columns: 1.4fr 1fr; }
-.intro .card p { margin: 0 0 8px; }
+.guide-cards { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; }
+.guide-card h2 { margin-bottom: 10px; font-size: 15px; }
+.guide-card p { margin: 0 0 8px; }
+.guide-card p:last-child { margin-bottom: 0; }
+.guide-card .muted { font-size: 14px; }
 .start-list { margin: 0; padding-left: 20px; }
-.start-list li { margin: 6px 0; }
-.lanes { display: grid; gap: 12px; grid-template-columns: 1fr 3fr 1fr; }
-.lane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
-.lane h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
-.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-.flow-step {
-  position: relative; background: var(--raised); border-radius: var(--radius-sm); padding: 8px 12px;
-  font-size: 13.5px; line-height: 1.4; flex: 1 1 120px; min-width: 110px;
+.start-list li { margin: 0 0 8px; }
+.command { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px; padding: 4px 4px 4px 10px; border-radius: var(--radius-sm); background: var(--raised); }
+.command code { padding: 0; background: none; font-size: 13px; overflow-wrap: anywhere; }
+.guide-more { margin-top: 28px; }
+.guide-more-body { margin-top: 10px; }
+.guide-more-body > p { margin: 0 0 10px; }
+.phase-steps { margin: 0; padding-left: 20px; }
+.phase-steps li { margin: 0 0 6px; }
+.guide-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.guide-row { border-bottom: 1px solid var(--line); }
+.row-line { display: flex; align-items: center; gap: 10px; }
+.row-toggle {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 14px minmax(9em, auto) minmax(0, 1fr) auto; align-items: baseline;
+  gap: 12px; padding: 11px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.flow-step strong { display: block; font-size: 14px; font-weight: 600; }
-.flow-step span { color: var(--muted); }
-.flow-step.agent { background: var(--accent-soft); }
-.flow-step.agent strong { color: var(--accent-text); }
-.flow-step + .flow-step::before {
-  content: "\2192"; position: absolute; left: -8px; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: 13px;
-}
-.lane.single .flow { flex-direction: column; }
-.lane.single .flow-step { flex: none; }
-.lane.single .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
-.part-card .desc { margin: 10px 0 0; }
-.part-card .name { color: var(--muted); font-size: 13px; }
+.row-toggle:hover .row-name { text-decoration: underline; }
+.row-toggle:focus-visible { outline-offset: -2px; }
+.chevron::before { content: "\25B8"; display: inline-block; color: var(--muted); transition: transform 0.15s; }
+.row-toggle[aria-expanded="true"] .chevron::before { transform: rotate(90deg); }
+.row-name { padding: 0; background: none; color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+.row-purpose { overflow: hidden; color: var(--muted); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.row-when { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.row-body { padding: 4px 4px 20px 30px; max-width: 820px; }
+.row-description { margin: 0 0 12px; }
+.row-body pre { margin: 0; }
 details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 details.more > summary { cursor: pointer; color: var(--accent-text); font-weight: 500; font-size: 14px; list-style: none; }
 details.more > summary::-webkit-details-marker { display: none; }
 details.more > summary::before { content: "\25B8"; display: inline-block; width: 1em; transition: transform 0.15s; }
 details.more[open] > summary::before { transform: rotate(90deg); }
 details.more > .md { margin-top: 10px; }
-.hook-card .event { font-family: var(--mono); font-weight: 600; }
-.hook-card pre { margin: 8px 0 0; }
 
 /* Markdown */
 .md { overflow-wrap: anywhere; }
@@ -266,6 +271,12 @@ main.mail > * { max-width: none; }
 .todos > li > div { min-width: 0; flex: 1; }
 .todos .mark { width: 18px; height: 18px; margin-top: 2px; font-size: 10px; }
 .todo-title { font-weight: 600; }
+.todo-group { margin-top: 28px; }
+.headline + .todos, .headline + .next-step { margin-top: 24px; }
+.plain { margin: 24px 0 0; padding: 0; list-style: none; }
+.plain li { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.plain li span:last-child:not(:first-child) { flex: none; color: var(--muted); }
+.plain-empty { margin-top: 24px; }
 
 .test-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .test-head .muted { font-size: 13px; }
@@ -348,6 +359,47 @@ textarea, input[type="text"] {
 .answer-line { font-size: 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--raised); }
 .form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
+/* Review: questions and wording waiting on the owner */
+.review-queue { max-width: 860px; }
+.question { display: grid; gap: 12px; }
+.question h3 { font-size: 17px; line-height: 1.4; }
+.question .context { color: var(--muted); font-size: 14px; }
+.card[data-waiting]:focus { outline: none; }
+.card[data-waiting]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.card.quiet { background: transparent; }
+fieldset.options { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.option { position: relative; display: block; cursor: pointer; }
+.option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.option-body {
+  position: relative; display: grid; gap: 2px; padding: 11px 14px 11px 44px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm); background: var(--bg); transition: border-color 0.12s, background 0.12s;
+}
+.option-body::before {
+  content: ""; position: absolute; left: 15px; top: 14px; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--line-strong); box-sizing: border-box; transition: border-width 0.12s;
+}
+.option:hover .option-body { border-color: var(--muted); }
+.option input:checked + .option-body { border-color: var(--accent-text); background: var(--accent-soft); }
+.option input:checked + .option-body::before { border: 5px solid var(--accent-text); }
+.option input:focus-visible + .option-body { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.option-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.option-detail { color: var(--muted); font-size: 14px; }
+.quiet-group > h2 { color: var(--muted); }
+.waiting > h2 { color: var(--warn); }
+.waiting .wording-note { margin-top: 12px; }
+
+/* Decisions, in the feature's pane */
+.decision-list { margin: 0; padding: 0; list-style: none; }
+.decision { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 0 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.decision time { color: var(--muted); font-size: 13px; padding-top: 2px; }
+.decision-head { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.decision-title { font-weight: 600; }
+.decision ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+.decision ul li { margin: 4px 0; }
+.decision ul li::marker { color: var(--muted); }
+.decisions details.more { border-top: 1px solid var(--line); }
+
 /* Usage */
 .figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .figure .value { font-size: 30px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
@@ -376,14 +428,14 @@ textarea, input[type="text"] {
   main.mail { grid-template-columns: 280px minmax(0, 1fr); }
   .reader { padding: 28px 24px 48px; }
   main { padding: 28px 24px 48px; }
-  .intro, .lanes { grid-template-columns: 1fr; }
+  .guide-cards { grid-template-columns: 1fr; }
 }
 
 /* On a phone the rail runs across the top, and the queue and the open feature take turns. */
 @media (max-width: 820px) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .rail { position: sticky; z-index: 10; height: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); background: var(--bg); }
-  .wordmark { padding: 0 8px 0 4px; font-size: 18px; }
+  .wordmark { padding: 0 8px 0 4px; font-size: 17px; }
   .repo-name, .rail-foot .where, .count { display: none; }
   .tabs { flex-direction: row; }
   .tab { flex: none; padding: 8px; font-size: 14px; }
@@ -398,18 +450,25 @@ textarea, input[type="text"] {
   .percent { font-size: 36px; }
   .step-list li { grid-template-columns: 18px minmax(0, 1fr); }
   .step-list li > span:last-child:not(:nth-child(2)) { grid-column: 2; }
-  .intro, .lanes { grid-template-columns: 1fr; }
-  .grid { grid-template-columns: 1fr; }
-  .flow { flex-direction: column; }
-  .flow-step { flex: none; }
-  .flow-step + .flow-step::before { content: "\2193"; left: 50%; top: -4px; }
+  .guide-cards, .grid { grid-template-columns: 1fr; }
+  .row-toggle { grid-template-columns: 14px minmax(0, 1fr); }
+  .row-purpose { grid-column: 2; white-space: normal; }
+  .row-when { grid-column: 2; }
   .figure.hero .value { font-size: 40px; }
 }
 </style>
 </head>
 <body>
 <nav class="rail" id="rail" aria-label="Board">
-  <a class="wordmark" href="#features">flow<span>board</span></a>
+  <a class="wordmark" href="#features" aria-label="Flow, open Features">
+    <svg class="logo" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true" focusable="false">
+      <line x1="5" y1="6" x2="25" y2="6" stroke="currentColor" stroke-width="2" stroke-opacity="0.55"/>
+      <circle cx="5" cy="6" r="4" fill="currentColor"/>
+      <circle cx="15" cy="6" r="4" fill="currentColor"/>
+      <circle cx="25" cy="6" r="4" fill="currentColor"/>
+    </svg>
+    <span>Flow</span>
+  </a>
   <p class="repo-name" id="repo-name"></p>
   <div class="tabs" id="tabs"></div>
   <div class="rail-foot">
@@ -797,57 +856,132 @@ textarea, input[type="text"] {
 
   // ---------------------------------------------------------------- Guide
 
-  var FLOW_START = [
-    { title: "Session starts", text: "Claude Code opens in this repo" },
-    { title: "SessionStart hook", text: "Prints the branch's feature, next step and Open line", agent: true }
+  var PHASE_STEPS = [
+    ["flow:code-scout", "finds the code to reuse and what the change reaches."],
+    ["Designed", "Claude proposes the design; nothing is built before your yes."],
+    ["Built", "code and tests; wording for you goes to Review."],
+    ["Reviewed", "`flow:phase-reviewer` looks for breaking changes, missing tests and code in the wrong shape."],
+    ["Tested by hand", "you tick the manual tests."],
+    ["Shipped", "the Open line is clear, the log moves to history.md, and a commit is offered."]
   ];
-  var FLOW_PHASE = [
-    { title: "/flow:feature", text: "Picks the feature from the branch and resumes it", agent: true },
-    { title: "flow:code-scout", text: "Finds code to reuse and what the change reaches", agent: true },
-    { title: "Design → your yes", text: "Nothing is built before you agree" },
-    { title: "Build", text: "Code and tests; wording goes to Review" },
-    { title: "flow:phase-reviewer", text: "Breaking changes, missing tests, structure", agent: true },
-    { title: "Tested by hand", text: "You tick the tests on the Tests tab" },
-    { title: "Close", text: "Open line clear, logs moved, commit offered" }
+  var UPDATE_COMMANDS = [
+    "claude plugin marketplace update claude-flow",
+    "claude plugin update flow@claude-flow --scope project"
   ];
-  var FLOW_END = [
-    { title: "Session ends", text: "You quit or the session closes" },
-    { title: "SessionEnd hook", text: "Logs the session's size for /flow:ai-tune", agent: true }
-  ];
+  var HOOK_WHEN = { SessionStart: "Each session start", SessionEnd: "Each session end" };
 
-  function flowSteps(steps) {
-    return h("ol", { class: "flow" }, steps.map(function (step) {
-      return h("li", { class: "flow-step" + (step.agent ? " agent" : "") }, h("strong", null, step.title), h("span", null, step.text));
-    }));
+  function guideCard(title, content) {
+    return h("section", { class: "card guide-card" }, h("h2", null, title), content);
   }
 
-  function partCard(part, kind) {
+  function commandLine(command) {
+    return h("div", { class: "command" }, h("code", null, command), copyButton(command));
+  }
+
+  function startCard() {
+    return guideCard("Start here", h("ol", { class: "start-list" },
+      h("li", null, inline("Run `/flow:init` once per repo. It writes the rules the plugin follows.")),
+      h("li", null, inline("Run `/flow:feature` to plan a feature, or to pick up the one on this branch."))));
+  }
+
+  function sessionCard() {
+    return guideCard("Each session", [
+      h("p", null, inline("**At the start** a hook prints the branch's feature, its next step and what is open.")),
+      h("p", null, inline("**At the end** another logs the session's size, which `/flow:ai-tune` reads."))]);
+  }
+
+  function updateCard() {
+    return guideCard("Update the plugin", [
+      UPDATE_COMMANDS.map(commandLine),
+      h("p", null, inline("Then restart Claude Code, or run `/reload-plugins`.")),
+      h("p", { class: "muted" }, inline("With `\"autoUpdate\": true` on the marketplace entry in `.claude/settings.json` (set by `/flow:init`), a new version arrives within about 10 minutes of a session's first message.")),
+      h("p", { class: "muted" }, inline("Want the plugin changed? `/flow:suggest` sends it to the plugin's repo as an issue."))]);
+  }
+
+  function phaseDetails() {
+    var details = h("details", { class: "more guide-more" }, h("summary", null, "How a feature runs"),
+      h("div", { class: "guide-more-body" },
+        h("p", null, inline("Each feature keeps its plan, progress, findings, tests and wording in plain files under `docs/features/<name>/`, so work stops in one session and resumes in the next. Each phase goes through these steps:")),
+        h("ol", { class: "phase-steps" }, PHASE_STEPS.map(function (step) {
+          return h("li", null, h("strong", null, step[0]), " ", inline(step[1]));
+        }))));
+    return details;
+  }
+
+  // A row reads as one line; opening it shows the full instructions, drawn the first time it opens.
+  function guideRow(row) {
+    var body = h("div", { class: "row-body", hidden: true });
+    var drawn = false;
+    var toggle = h("button", { class: "row-toggle", type: "button", "aria-expanded": "false" },
+      h("span", { class: "chevron", "aria-hidden": "true" }),
+      h("code", { class: "row-name" }, row.name),
+      h("span", { class: "row-purpose" }, plainText(row.purpose)),
+      h("span", { class: "row-when" }, row.when));
+    toggle.addEventListener("click", function () {
+      var opening = body.hidden;
+      if (opening && !drawn) { add(body, row.body()); drawn = true; }
+      body.hidden = !opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+    });
+    return h("li", { class: "guide-row" },
+      h("div", { class: "row-line" }, toggle, row.badge, copyButton(row.copy)),
+      body);
+  }
+
+  function sourceBadge(source) {
+    return source === "repo"
+      ? h("span", { class: "badge outline", title: "Defined in this repo's .claude folder" }, "repo")
+      : h("span", { class: "badge accent", title: "Comes with the flow plugin" }, "plugin");
+  }
+
+  function partRow(part, kind) {
     var invoke = part.invoke || part.name;
-    var body = null;
-    var details = null;
-    if (part.body && String(part.body).trim()) {
-      details = h("details", { class: "more" }, h("summary", null, kind === "agent" ? "What the agent is told" : "Full instructions"));
-      details.addEventListener("toggle", function () {
-        if (details.open && !body) { body = md(part.body, { shift: 1 }); details.appendChild(body); }
-      });
-    }
-    var sourceBadge = part.source === "repo"
-      ? h("span", { class: "badge outline", title: "Defined in this repo's .claude folder" }, "this repo")
-      : h("span", { class: "badge accent", title: "Comes with the flow plugin" }, "flow plugin");
-    return h("article", { class: "card part-card" },
-      h("div", { class: "card-head" },
-        h("div", { class: "invoke" }, h("code", null, invoke), copyButton(invoke)),
-        sourceBadge),
-      part.name && part.name !== invoke ? h("div", { class: "name" }, kind === "agent" ? "Agent " : "Skill ", part.name) : null,
-      h("p", { class: "desc" }, inline(part.description || "No description.")),
-      details);
+    return guideRow({
+      name: invoke,
+      purpose: part.description || "No description.",
+      when: kind === "agent" ? "Claude starts it" : "You run it",
+      badge: sourceBadge(part.source),
+      copy: invoke,
+      body: function () {
+        return [
+          part.description ? h("p", { class: "row-description" }, inline(part.description)) : null,
+          part.body && String(part.body).trim() ? md(part.body, { shift: 1 }) : h("p", { class: "muted" }, "No instructions beyond the description.")
+        ];
+      }
+    });
   }
 
-  function hookCard(hook) {
-    return h("article", { class: "card hook-card" },
-      h("div", { class: "card-head" }, h("span", { class: "event" }, hook.event), h("span", { class: "badge" }, "hook")),
-      h("p", { class: "desc", style: "margin:10px 0 0" }, inline(hook.does || "")),
-      hook.command ? h("details", { class: "more" }, h("summary", null, "Command"), h("pre", { class: "code" }, h("code", null, hook.command))) : null);
+  function hookRow(hook) {
+    return guideRow({
+      name: hook.event,
+      purpose: hook.does || "",
+      when: HOOK_WHEN[hook.event] || hook.event,
+      badge: h("span", { class: "badge accent", title: "Comes with the flow plugin" }, "plugin"),
+      copy: hook.command || hook.event,
+      body: function () {
+        return [h("p", { class: "row-description" }, inline(hook.does || "")),
+          hook.command ? h("pre", { class: "code" }, h("code", null, hook.command)) : null];
+      }
+    });
+  }
+
+  function guideList(title, lead, rows, empty) {
+    return h("section", { class: "block" }, h("h2", null, title), h("p", { class: "block-lead" }, inline(lead)),
+      rows.length ? h("ul", { class: "guide-rows" }, rows) : emptyView(empty[0], [empty[1]]));
+  }
+
+  function projectDetails(project) {
+    var details = h("details", { class: "more guide-more" }, h("summary", null, "This repo's project.md"));
+    var drawn = false;
+    details.addEventListener("toggle", function () {
+      if (!details.open || drawn) return;
+      drawn = true;
+      details.appendChild(h("div", { class: "guide-more-body" },
+        h("p", { class: "muted" }, inline("`.claude/flow/project.md`: the commands, risks and extra steps the skill and both agents read.")),
+        project ? md(project, { shift: 1 })
+          : h("p", null, inline("Not written yet. Run `/flow:init` in Claude Code to write it."))));
+    });
+    return h("section", { class: "block" }, details);
   }
 
   function renderGuide(data) {
@@ -855,37 +989,20 @@ textarea, input[type="text"] {
     var agents = data.agents || [];
     var hooks = data.hooks || [];
     var actionBlock = actionsPanel("guide");
-    var startCard = h("div", { class: "card" },
-      h("h3", { style: "margin-bottom:8px" }, "Start here"),
-      h("ol", { class: "start-list" },
-        h("li", null, inline("Once per repo, run `/flow:init` in Claude Code. It writes the rules this plugin follows.")),
-        h("li", null, inline("Run `/flow:feature` to plan a feature, or to pick up the one on this branch.")),
-        h("li", null, inline("Come back here to follow progress, tick off **Tests** and answer **Review** wording."))));
-    var aboutCard = h("div", { class: "card" },
-      h("h3", { style: "margin-bottom:8px" }, "What flow does"),
-      h("p", null, "Each feature keeps its plan, progress, review findings, tests and wording in plain files under ", h("code", null, "docs/features/<name>/"), ", so work can stop in one session and resume in the next."),
-      h("p", { style: "margin:0" }, "Every phase goes through five steps: Designed, Built, Reviewed, Tested by hand, Shipped. Nothing is built or committed without your yes."));
-
     return [
-      pageHead("How flow runs here", "Everything the plugin does in this repo: when it runs, what you can call, and what it reads."),
-      h("div", { class: "intro" }, startCard, aboutCard),
-      block("At a glance", null, h("div", { class: "lanes" },
-        h("div", { class: "lane single" }, h("h3", null, "Every session start"), flowSteps(FLOW_START)),
-        h("div", { class: "lane" }, h("h3", null, "Each phase of a feature"), flowSteps(FLOW_PHASE)),
-        h("div", { class: "lane single" }, h("h3", null, "Every session end"), flowSteps(FLOW_END)))),
+      pageHead("Guide", "How flow runs in this repo."),
+      h("div", { class: "guide-cards" }, startCard(), sessionCard(), updateCard()),
+      phaseDetails(),
       actionBlock ? block("Actions", "Buttons this repo set up in `.claude/flow/board/actions.json`.", actionBlock) : null,
-      block("Skills", "Type these in Claude Code. Open a card to read exactly what Claude is told.",
-        skills.length ? h("div", { class: "grid" }, skills.map(function (part) { return partCard(part, "skill"); }))
-          : emptyView("No skills found", ["The flow plugin's skills should show here. Check the plugin is installed with `/plugin`."])),
-      block("Agents", "Claude starts these itself at the steps that name them. They read; they never change code.",
-        agents.length ? h("div", { class: "grid" }, agents.map(function (part) { return partCard(part, "agent"); }))
-          : emptyView("No agents found", ["The flow plugin's agents should show here."])),
-      block("Hooks", "These run on their own; you never call them.",
-        hooks.length ? h("div", { class: "grid" }, hooks.map(hookCard))
-          : emptyView("No hooks found", ["The plugin's hooks should show here."])),
-      block("This repo's project.md", "`.claude/flow/project.md`: the commands, risks and extra steps the skill and both agents read.",
-        data.project ? h("div", { class: "card" }, md(data.project, { shift: 1 }))
-          : emptyView("No project.md yet", ["Run `/flow:init` in Claude Code to write `.claude/flow/project.md` with this repo's commands and risks."]))
+      guideList("Skills", "Type these in Claude Code. Open one to read what Claude is told.",
+        skills.map(function (part) { return partRow(part, "skill"); }),
+        ["No skills found", "Check the plugin is installed with `/plugin`."]),
+      guideList("Agents", "Claude starts these at the steps that name them. They read; they never change code.",
+        agents.map(function (part) { return partRow(part, "agent"); }),
+        ["No agents found", "The flow plugin's agents should show here."]),
+      guideList("Hooks", "These run on their own.", hooks.map(hookRow),
+        ["No hooks found", "The plugin's hooks should show here."]),
+      projectDetails(data.project)
     ];
   }
 
@@ -985,7 +1102,7 @@ textarea, input[type="text"] {
         feature.open.tests = allTests(plan).filter(function (item) { return !item.completedOn; }).length;
         delete cache.tests;
         drawTabs();
-        paintFeatures(true);
+        paintMail(true);
         announce(wanted ? "Marked complete" : "Marked not complete");
       }, function (error) {
         checkbox.checked = !wanted;
@@ -1008,14 +1125,52 @@ textarea, input[type="text"] {
       h("ul", { class: "todos" }, tests.map(function (test) { return testRow(feature, test); })));
   }
 
-  function wordingSection(feature) {
-    var waiting = (feature.open || {}).wording || 0;
+  function waitingSection(feature) {
+    var questions = feature.questions || [];
+    var waiting = (feature.open || {}).waiting || 0;
+    var wording = Math.max(0, waiting - questions.length);
     if (!waiting) return null;
-    var reviewOn = meta.tabs.some(function (tab) { return tab.id === "review"; });
-    return h("section", { class: "wording-note" },
-      h("h2", null, "Wording to settle (" + waiting + ")"),
-      reviewOn ? h("a", { href: "#review" }, "Answer it on the Wording tab →")
-        : h("span", { class: "muted" }, inline("Listed in `wording-review.json`")));
+    var keys = questions.map(function (question) { return "q:" + feature.name + ":" + question.id; });
+    return h("section", { class: "waiting" },
+      h("h2", null, "Waiting on you (" + waiting + ")"),
+      questions.length ? h("div", { class: "stack" }, questions.map(function (question, index) {
+        return questionCard(feature.name, question, null, keys[index + 1] || null);
+      })) : null,
+      wording ? h("div", { class: "wording-note" },
+        h("span", null, plural(wording, "piece of wording", "pieces of wording") + " to settle"),
+        h("a", { href: "#review" }, "Answer on the Review tab →")) : null);
+  }
+
+  function decisionDate(isoDate) {
+    if (!isoDate) return "";
+    var day = new Date(isoDate + "T00:00");
+    var options = { month: "short", day: "numeric" };
+    if (day.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    return day.toLocaleDateString("en-US", options);
+  }
+
+  function decisionEntry(decision) {
+    return h("li", { class: "decision" },
+      h("time", { datetime: decision.date }, decisionDate(decision.date)),
+      h("div", null,
+        h("div", { class: "decision-head" },
+          h("span", { class: "decision-title" }, decision.title ? inline(decision.title) : "Decided that day"),
+          decision.by ? h("span", { class: "badge outline" }, decision.by) : null),
+        (decision.items || []).length ? h("ul", null, decision.items.map(function (item) { return h("li", null, inline(item)); })) : null));
+  }
+
+  var DECISIONS_SHOWN = 3;
+
+  function decisionsSection(feature) {
+    var decisions = (feature.decisions || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (!decisions.length) return null;
+    var first = decisions.slice(0, DECISIONS_SHOWN);
+    var earlier = decisions.slice(DECISIONS_SHOWN);
+    return h("section", { class: "decisions" },
+      h("h2", null, "Decisions (" + decisions.length + ")"),
+      h("ol", { class: "decision-list" }, first.map(decisionEntry)),
+      earlier.length ? h("details", { class: "more" }, h("summary", null, "Show " + plural(earlier.length, "earlier decision", "earlier decisions")),
+        h("ol", { class: "decision-list" }, earlier.map(decisionEntry))) : null);
   }
 
   function featureReader(feature) {
@@ -1033,13 +1188,14 @@ textarea, input[type="text"] {
         h("span", { class: "percent" }, feature.percent + "%")),
       meter(feature.percent, feature.status === "done", feature.title),
       feature.nextStep ? h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))) : null,
+      waitingSection(feature),
       findingsSection(feature),
       testsSectionFor(feature),
-      wordingSection(feature),
       h("h2", null, "Phases"),
       phases.length
         ? h("ol", { class: "phases" }, phases.map(function (phase) { return phaseRow(phase, stepped.indexOf(phase) >= 0); }))
-        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list."))
+        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list.")),
+      decisionsSection(feature)
     ];
   }
 
@@ -1093,23 +1249,23 @@ textarea, input[type="text"] {
     var reader = h("article", { class: "reader", id: "reader", tabindex: "-1", "aria-label": open.title || open.name }, featureReader(open));
     var queue = h("nav", { class: "queue", id: "queue", "aria-label": "Features" }, rows);
     queue.addEventListener("keydown", moveWithArrows);
-    reader.dataset.feature = open.name;
+    reader.dataset.key = open.name;
     return [queue, reader];
   }
 
-  // Draws the Features tab again from the cache, keeping where the queue and the open feature were scrolled.
-  function paintFeatures(keepReaderScroll) {
+  // Draws a queue tab again from the cache, keeping where the queue and the open item were scrolled.
+  function paintMail(keepReaderScroll) {
     var oldQueue = document.getElementById("queue");
     var oldReader = document.getElementById("reader");
     var queueTop = oldQueue ? oldQueue.scrollTop : 0;
     var readerTop = oldReader ? oldReader.scrollTop : 0;
-    var oldFeature = oldReader ? oldReader.dataset.feature : null;
+    var oldKey = oldReader ? oldReader.dataset.key : null;
     var hadQueueFocus = oldQueue && oldQueue.contains(document.activeElement);
-    paintTab(cache.features);
+    paintTab(cache[currentTab]);
     var queue = document.getElementById("queue");
     var reader = document.getElementById("reader");
     if (queue) queue.scrollTop = queueTop;
-    if (reader && (keepReaderScroll || reader.dataset.feature === oldFeature)) reader.scrollTop = readerTop;
+    if (reader && (keepReaderScroll || reader.dataset.key === oldKey)) reader.scrollTop = readerTop;
     if (queue && hadQueueFocus) {
       var current = queue.querySelector("[aria-current]");
       if (current) current.focus();
@@ -1130,6 +1286,212 @@ textarea, input[type="text"] {
       var current = document.querySelector("#queue [aria-current]");
       if (current) current.focus();
     }
+  }
+
+  // ---------------------------------------------------------------- To do, Changes and Not started
+
+  // Each lists its items as Features does: a queue, and the open item beside it. An item is
+  // { key, group, title, aside, preview, page }, `page` making what the reader shows.
+  function mailView(tabId, label, items, sub) {
+    var open = items.filter(function (item) { return item.key === sub; })[0] || items[0];
+    var rows = [];
+    var group = null;
+    items.forEach(function (item) {
+      if (item.group && item.group !== group) {
+        group = item.group;
+        rows.push(h("h2", { class: "group" }, group));
+      }
+      rows.push(h("a", { class: "item", href: "#" + tabId + "/" + encodeURIComponent(item.key), "aria-current": item === open ? "true" : null },
+        h("div", { class: "item-title" }, h("span", null, plainText(item.title)), h("span", null, item.aside || "")),
+        h("div", { class: "item-preview" }, capitalised(plainText(item.preview || "")))));
+    });
+    mainEl.classList.add("mail");
+    mainEl.classList.toggle("reading", !!sub && open.key === sub);
+    var reader = h("article", { class: "reader", id: "reader", tabindex: "-1", "aria-label": plainText(open.title) },
+      h("a", { class: "back", href: "#" + tabId }, "← " + label), open.page());
+    reader.dataset.key = open.key;
+    var queue = h("nav", { class: "queue", id: "queue", "aria-label": label }, rows);
+    queue.addEventListener("keydown", moveWithArrows);
+    return [queue, reader];
+  }
+
+  function headline(title, summary, aside) {
+    return h("header", { class: "headline" },
+      h("div", null, h("h1", null, inline(title)), summary ? h("p", null, inline(summary)) : null),
+      aside ? h("span", { class: "percent" }, aside) : null);
+  }
+
+  function todoList(items) {
+    return h("ul", { class: "todos" }, items.map(function (item) {
+      return h("li", null, mark(false), h("div", null,
+        h("div", { class: "todo-title" }, inline(item.title)),
+        item.detail ? h("p", { class: "muted" }, inline(item.detail)) : null));
+    }));
+  }
+
+  function plainList(rows) {
+    return h("ul", { class: "plain" }, rows.map(function (cells) {
+      return h("li", null, cells.map(function (cell) { return h("span", null, cell); }));
+    }));
+  }
+
+  // Review findings, questions and wording waiting on the owner, then the open steps of each phase under way.
+  function openWork(feature) {
+    var groups = [];
+    var findings = feature.reviews || [];
+    var questions = feature.questions || [];
+    var wording = (feature.open || {}).wording || 0;
+    if (findings.length) {
+      groups.push({ title: "Review findings to settle", count: findings.length, items: findings.map(function (finding) {
+        return { title: finding.kind || finding.text, detail: finding.kind ? finding.text : "" };
+      }) });
+    }
+    if (questions.length) {
+      groups.push({ title: "Questions for you, on the Review tab", count: questions.length, items: questions.map(function (question) {
+        return { title: question.question || question.id, detail: "" };
+      }) });
+    }
+    if (wording) {
+      groups.push({ title: "Wording to review, on the Review tab", count: wording,
+        items: [{ title: plural(wording, "entry", "entries") + " not answered or not applied yet", detail: "" }] });
+    }
+    (feature.phases || []).forEach(function (phase) {
+      var progress = phaseProgress(phase);
+      if (progress <= 0 || progress >= 1) return;
+      var steps = (phase.steps || []).filter(function (step) { return !step.done; });
+      groups.push({ title: phaseTitle(phase.title), count: steps.length, items: steps.map(function (step) {
+        return { title: step.label, detail: step.note || "" };
+      }) });
+    });
+    return groups.filter(function (group) { return group.count > 0; });
+  }
+
+  function featureTodoPage(feature, work) {
+    var page = [headline(feature.title || feature.name, "Steps still to do")];
+    if (feature.nextStep) {
+      page.push(h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))));
+    }
+    work.forEach(function (group) {
+      page.push(h("h2", { class: "todo-group" }, inline(group.title)), todoList(group.items));
+    });
+    return page;
+  }
+
+  // The features most recently moved come first.
+  function todoItems(features, sections) {
+    var featureWork = [];
+    var newestFirst = (features || []).slice().sort(function (a, b) {
+      return String(b.updated || "").localeCompare(String(a.updated || ""));
+    });
+    newestFirst.forEach(function (feature) {
+      var work = openWork(feature);
+      if (!feature.nextStep && !work.length) return;
+      featureWork.push({
+        key: feature.name,
+        group: "Features",
+        title: feature.title || feature.name,
+        count: work.reduce(function (sum, group) { return sum + group.count; }, 0),
+        preview: feature.nextStep || work[0].items[0].title,
+        page: function () { return featureTodoPage(feature, work); }
+      });
+    });
+    var putOff = (sections || []).map(function (section) {
+      return {
+        key: "later-" + plainText(section.title),
+        group: "Put off until later",
+        title: section.title,
+        count: section.items.length,
+        preview: section.items.map(function (item) { return plainText(item.title); }).join(", "),
+        page: function () { return [headline(section.title, "Put off until later, in `docs/todo.md`"), todoList(section.items)]; }
+      };
+    });
+    return featureWork.concat(putOff).map(function (item) {
+      item.aside = item.count ? String(item.count) : "";
+      return item;
+    });
+  }
+
+  function loadTodo() {
+    var features = cache.features ? Promise.resolve(cache.features) : api("/api/features");
+    return Promise.all([api("/api/todo"), features]).then(function (results) {
+      cache.features = results[1];
+      return results[0];
+    });
+  }
+
+  function renderTodo(data, sub) {
+    var items = todoItems(cache.features, (data || {}).sections);
+    if (!items.length) {
+      return [pageHead("To do", null), emptyView("Nothing to do", [
+        "Open steps of the features under way show here, and the unticked items of `docs/todo.md`, under their headings."])];
+    }
+    return mailView("todo", "To do", items, sub);
+  }
+
+  function changeItems(changes) {
+    var areas = (changes.uncommitted || []).map(function (area) {
+      return {
+        key: area.name,
+        group: "Not committed",
+        title: area.name,
+        aside: String(area.files.length),
+        preview: area.files.map(function (file) { return file.path.split("/").pop(); }).join(", "),
+        page: function () {
+          return [headline(area.name, "Not committed", String(area.files.length)),
+            plainList(area.files.map(function (file) { return [file.path, file.change]; }))];
+        }
+      };
+    });
+    var commits = changes.commits || [];
+    var title = changes.base ? "Commits on this branch" : "Latest commits";
+    var lead = changes.base
+      ? "On " + changes.branch + ", since it left " + changes.base
+      : "On " + (changes.branch || "no branch");
+    areas.push({
+      key: "commits",
+      group: "Committed",
+      title: title,
+      aside: changes.base ? String(commits.length) : "",
+      preview: commits.length ? commits[0].message : "No commits yet.",
+      page: function () {
+        return [headline(title, lead),
+          commits.length ? plainList(commits.map(function (commit) { return [commit.message, commit.date]; }))
+            : h("p", { class: "muted plain-empty" }, "No commits yet.")];
+      }
+    });
+    return areas;
+  }
+
+  function changedFileCount(changes) {
+    return ((changes || {}).uncommitted || []).reduce(function (sum, area) { return sum + area.files.length; }, 0);
+  }
+
+  function renderChanges(data, sub) {
+    return mailView("changes", "Changes", changeItems(data || {}), sub);
+  }
+
+  function epicItems(epics) {
+    return epics.map(function (epic) {
+      return {
+        key: String(epic.number) + "-" + plainText(epic.title),
+        title: epic.title,
+        aside: "",
+        preview: epic.why,
+        page: function () {
+          return [headline(epic.title, epic.why),
+            epic.body ? h("section", null, h("h2", { class: "todo-group" }, "From docs/backlog.md"), md(epic.body, { shift: 1 })) : null];
+        }
+      };
+    });
+  }
+
+  function renderNotStarted(data, sub) {
+    var epics = (data || {}).epics || [];
+    if (!epics.length) {
+      return [pageHead("Not started", null), emptyView("Nothing waiting", [
+        "Epics in the `## Order` table of `docs/backlog.md` show here until a feature folder is made for them."])];
+    }
+    return mailView("not-started", "Not started", epicItems(epics), sub);
   }
 
   // ---------------------------------------------------------------- Tests
@@ -1219,7 +1581,7 @@ textarea, input[type="text"] {
     ];
   }
 
-  // ---------------------------------------------------------------- Review
+  // ---------------------------------------------------------------- Review: everything waiting on the owner
 
   var CHOICE_LABELS = {
     keep: "Keep", Keep: "Keep",
@@ -1229,14 +1591,153 @@ textarea, input[type="text"] {
   };
   var CHOICE_TO_API = { Keep: "keep", UseSuggestion: "suggestion", UseBefore: "old", Rewrite: "rewrite" };
 
-  function isAnswered(entry) { return !!(entry.answer && entry.answer.choice); }
+  function isAnswered(item) { return !!(item.answer && item.answer.choice); }
 
-  var reviewSeq = 0;
+  var formSeq = 0;
 
-  function answerForm(feature, entry, onSaved) {
+  function loadReview() {
+    return Promise.all([api("/api/questions"), api("/api/review")]).then(function (results) {
+      return { questions: results[0] || [], wording: results[1] || [] };
+    });
+  }
+
+  // An answer changes the counts on the rail, the Review queue and the feature's pane, so all three are read again.
+  // `focusKey` names the card that should take the focus once they are drawn again.
+  function afterAnswer(focusKey) {
+    toast("Answer saved");
+    announce("Answer saved");
+    var scrollTop = window.scrollY;
+    return Promise.all([api("/api/features"), loadReview()]).then(function (results) {
+      cache.features = results[0];
+      cache.review = results[1];
+      drawTabs();
+      if (currentTab === "features") paintMail(true);
+      else if (currentTab === "review") {
+        paintTab(cache.review);
+        window.scrollTo(0, scrollTop);
+      }
+      focusAfterSave(focusKey);
+    }, function (error) {
+      toast(error.message);
+    });
+  }
+
+  // The card that took the answered one's place, else the first one left, else the page.
+  function focusAfterSave(focusKey) {
+    var cards = Array.prototype.slice.call(mainEl.querySelectorAll("[data-waiting]"));
+    var target = cards.filter(function (card) { return card.dataset.waiting === focusKey; })[0] || cards[0];
+    (target || document.getElementById("reader") || mainEl).focus();
+  }
+
+  function optionsInOrder(question) {
+    var options = question.options || [];
+    var recommended = options.filter(function (option) { return option.id === question.recommended; });
+    var others = options.filter(function (option) { return option.id !== question.recommended; });
+    return recommended.concat(others);
+  }
+
+  function optionLabel(question, choice) {
+    if (choice === "other") return "Other";
+    var option = (question.options || []).filter(function (item) { return item.id === choice; })[0];
+    return option ? option.label || option.id : choice;
+  }
+
+  function questionForm(feature, question, nextKey) {
+    var answer = question.answer || {};
+    var selected = answer.choice || null;
+    var name = "question-" + (++formSeq);
+
+    var otherText = h("textarea", { rows: "2", "aria-label": "Your answer" });
+    otherText.value = answer.text || "";
+    var otherRow = h("div", { hidden: selected !== "other" }, h("span", { class: "label" }, "Your answer"), otherText);
+    var noteText = h("textarea", { rows: "2", placeholder: "Optional note for Claude", "aria-label": "Note" });
+    noteText.value = answer.note || "";
+    var saveButton = h("button", { class: "btn primary", type: "submit" }, isAnswered(question) ? "Update answer" : "Save answer");
+    var status = h("span", { class: "inline-error", role: "alert" });
+
+    function choiceCard(id, label, detail, recommended) {
+      var input = h("input", { type: "radio", name: name, value: id });
+      input.checked = id === selected;
+      input.addEventListener("change", function () {
+        selected = id;
+        otherRow.hidden = selected !== "other";
+        if (selected === "other") otherText.focus();
+      });
+      return h("label", { class: "option" }, input,
+        h("span", { class: "option-body" },
+          h("span", { class: "option-label" }, h("span", null, inline(label)),
+            recommended ? h("span", { class: "badge accent" }, "Recommended") : null),
+          detail ? h("span", { class: "option-detail" }, inline(detail)) : null));
+    }
+
+    var cards = optionsInOrder(question).map(function (option) {
+      return choiceCard(option.id, option.label || option.id, option.detail, option.id === question.recommended);
+    });
+    cards.push(choiceCard("other", "Other", "Something else, in your words.", false));
+
+    var form = h("form", { class: "stack", style: "gap:12px" },
+      h("fieldset", { class: "options" }, h("legend", null, "Your answer"), cards),
+      otherRow,
+      h("div", null, h("span", { class: "label" }, "Note"), noteText),
+      h("div", { class: "form-row" }, saveButton, status));
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      status.textContent = "";
+      if (!selected) { status.textContent = "Pick one of the choices first."; return; }
+      var body = { feature: feature, id: question.id, choice: selected };
+      if (selected === "other") {
+        if (!otherText.value.trim()) { status.textContent = "Write your answer for Other."; otherText.focus(); return; }
+        body.text = otherText.value;
+      }
+      if (noteText.value.trim()) body.note = noteText.value;
+      saveButton.disabled = true;
+      api("/api/questions/answer", body).then(function () {
+        afterAnswer(nextKey);
+      }, function (error) {
+        status.textContent = error.message;
+        saveButton.disabled = false;
+      });
+    });
+    return form;
+  }
+
+  function questionAnswerLine(question) {
+    var answer = question.answer || {};
+    return h("div", { class: "answer-line" },
+      h("strong", null, optionLabel(question, answer.choice)),
+      answer.text ? [": “", answer.text, "”"] : null,
+      h("span", { class: "muted" }, " · ", answer.via === "chat" ? "in chat" : "on the board", answer.answeredOn ? ", " + shortDate(answer.answeredOn) : null),
+      answer.note ? h("div", { class: "notes" }, "Note: ", answer.note) : null);
+  }
+
+  // `where` is what heads the card: the feature's name on the Review tab, nothing in the feature's own pane.
+  function questionCard(feature, question, where, nextKey) {
+    var answered = isAnswered(question);
+    var state = null;
+    if (answered) state = h("span", { class: "badge accent" }, "Answered");
+    else if (where) state = h("span", { class: "badge warn" }, "Waiting on you");
+    var facts = [
+      where ? h("span", { class: "badge outline" }, where) : null,
+      h("span", { class: "test-id" }, question.id),
+      question.phase ? h("span", null, "Phase " + question.phase) : null,
+      question.asked ? h("span", null, "Asked " + shortDate(question.asked)) : null
+    ];
+    var body = answered
+      ? [questionAnswerLine(question),
+         h("details", { class: "more" }, h("summary", null, "Change the answer"), h("div", { style: "margin-top:12px" }, questionForm(feature, question, nextKey)))]
+      : questionForm(feature, question, nextKey);
+    return h("article", { class: "card question" + (answered ? " quiet" : ""), tabindex: "-1", "data-waiting": "q:" + feature + ":" + question.id, "aria-label": question.question },
+      h("div", { class: "card-head" }, h("div", { class: "entry-where" }, facts), state),
+      h("h3", null, inline(question.question)),
+      question.context ? h("div", { class: "context" }, md(question.context)) : null,
+      body);
+  }
+
+  function wordingForm(feature, entry, nextKey) {
     var answer = entry.answer || {};
     var selected = CHOICE_TO_API[answer.choice] || answer.choice || null;
-    var name = "choice-" + (++reviewSeq);
+    var name = "choice-" + (++formSeq);
     var options = [["keep", "Keep"]];
     if (entry.suggestion) options.push(["suggestion", "Use suggestion"]);
     if (entry.before) options.push(["old", "Use old wording"]);
@@ -1244,7 +1745,7 @@ textarea, input[type="text"] {
 
     var rewriteText = h("textarea", { rows: "2", "aria-label": "Your wording" });
     rewriteText.value = answer.text || entry.current || "";
-    var rewriteRow = h("div", { hidden: selected !== "rewrite" }, h("label", { class: "label" }, "Your wording"), rewriteText);
+    var rewriteRow = h("div", { hidden: selected !== "rewrite" }, h("span", { class: "label" }, "Your wording"), rewriteText);
     var noteText = h("textarea", { rows: "2", placeholder: "Optional note for Claude", "aria-label": "Note" });
     noteText.value = answer.note || "";
     var saveButton = h("button", { class: "btn primary", type: "submit" }, isAnswered(entry) ? "Update answer" : "Save answer");
@@ -1264,7 +1765,7 @@ textarea, input[type="text"] {
     var form = h("form", { class: "stack", style: "gap:10px" },
       h("fieldset", { class: "choices" }, h("legend", null, "Your answer"), radios),
       rewriteRow,
-      h("div", null, h("label", { class: "label" }, "Note"), noteText),
+      h("div", null, h("span", { class: "label" }, "Note"), noteText),
       h("div", { class: "form-row" }, saveButton, status));
 
     form.addEventListener("submit", function (event) {
@@ -1278,9 +1779,8 @@ textarea, input[type="text"] {
       }
       if (noteText.value.trim()) body.note = noteText.value;
       saveButton.disabled = true;
-      api("/api/review/answer", body).then(function (entries) {
-        toast("Answer saved");
-        onSaved(feature, entries);
+      api("/api/review/answer", body).then(function () {
+        afterAnswer(nextKey);
       }, function (error) {
         status.textContent = error.message;
         saveButton.disabled = false;
@@ -1289,23 +1789,30 @@ textarea, input[type="text"] {
     return form;
   }
 
-  function entryCard(feature, entry, onSaved) {
+  function wordingCard(feature, entry, nextKey) {
     var answer = entry.answer || {};
     var state;
-    if (entry.appliedOn) state = h("span", { class: "badge ok" }, "Applied " + entry.appliedOn);
-    else if (isAnswered(entry)) state = h("span", { class: "badge accent" }, "Answered, Claude applies it next");
+    if (entry.appliedOn) state = h("span", { class: "badge ok" }, "Applied " + shortDate(entry.appliedOn));
+    else if (isAnswered(entry)) state = h("span", { class: "badge accent" }, "Answered");
     else state = h("span", { class: "badge warn" }, "Waiting on you");
 
     var savedLine = isAnswered(entry) || answer.note
       ? h("div", { class: "answer-line" }, h("strong", null, CHOICE_LABELS[answer.choice] || answer.choice || "No choice yet"),
-          answer.answeredOn ? " on " + answer.answeredOn : null,
           answer.text ? [": “", answer.text, "”"] : null,
+          answer.answeredOn ? h("span", { class: "muted" }, " · " + shortDate(answer.answeredOn)) : null,
           answer.note ? h("div", { class: "notes" }, "Note: ", answer.note) : null)
       : null;
+    var form = null;
+    if (!entry.appliedOn) {
+      form = isAnswered(entry)
+        ? h("details", { class: "more" }, h("summary", null, "Change the answer"), h("div", { style: "margin-top:12px" }, wordingForm(feature, entry, nextKey)))
+        : wordingForm(feature, entry, nextKey);
+    }
 
-    return h("article", { class: "card entry" },
+    return h("article", { class: "card entry" + (isAnswered(entry) ? " quiet" : ""), tabindex: "-1", "data-waiting": "w:" + feature + ":" + entry.id, "aria-label": "Wording: " + (entry.screen || "") + " " + (entry.place || "") },
       h("div", { class: "card-head" },
-        h("div", { class: "entry-where" }, h("span", { class: "badge outline" }, feature), h("strong", null, entry.screen || "Screen"), entry.place ? ["›", entry.place] : null),
+        h("div", { class: "entry-where" }, h("span", { class: "badge outline" }, feature), h("span", { class: "kind" }, "Wording"),
+          h("strong", null, entry.screen || "Screen"), entry.place ? [h("span", { "aria-hidden": "true" }, "›"), h("span", null, entry.place)] : null),
         state),
       h("div", { class: "wording" },
         h("div", { class: "quote current" }, h("span", { class: "label" }, "Now"), h("p", null, entry.current || "")),
@@ -1314,42 +1821,64 @@ textarea, input[type="text"] {
       entry.notes ? h("div", { class: "notes" }, inline(entry.notes)) : null,
       (entry.files || []).length ? h("div", { class: "files" }, h("span", null, "In"), entry.files.map(function (file) { return h("code", null, file); })) : null,
       savedLine,
-      entry.appliedOn ? null : answerForm(feature, entry, onSaved));
+      form);
+  }
+
+  // One queue across the features: questions oldest first, then wording in each file's order.
+  function reviewItems(data) {
+    var questions = [];
+    (data.questions || []).forEach(function (group) {
+      (group.questions || []).forEach(function (question) { questions.push({ kind: "question", feature: group.feature, item: question }); });
+    });
+    questions.sort(function (a, b) { return String(a.item.asked || "").localeCompare(String(b.item.asked || "")); });
+    var wording = [];
+    (data.wording || []).forEach(function (group) {
+      (group.entries || []).forEach(function (entry) { wording.push({ kind: "wording", feature: group.feature, item: entry }); });
+    });
+    return questions.concat(wording);
+  }
+
+  function reviewKey(entry) {
+    return (entry.kind === "question" ? "q:" : "w:") + entry.feature + ":" + entry.item.id;
+  }
+
+  function reviewCards(items) {
+    return h("div", { class: "stack" }, items.map(function (entry, index) {
+      var next = items[index + 1] ? reviewKey(items[index + 1]) : null;
+      return entry.kind === "question"
+        ? questionCard(entry.feature, entry.item, entry.feature, next)
+        : wordingCard(entry.feature, entry.item, next);
+    }));
   }
 
   function renderReview(data) {
-    var all = [];
-    (data || []).forEach(function (group) {
-      (group.entries || []).forEach(function (entry) { all.push({ feature: group.feature, entry: entry }); });
-    });
+    var all = reviewItems(data || {});
+    var head = pageHead("Waiting on you", "Questions Claude needs you to settle, and wording to keep, swap or rewrite. Answer here or in the terminal; Claude records each answer in the feature's decisions.");
     if (!all.length) {
-      return [pageHead("Wording review", null), emptyView("No wording to review", [
-        "When a phase adds or changes text people see, Claude lists it in `docs/features/<name>/wording-review.json`.",
-        "It shows here for you to keep, swap or rewrite."])];
+      return [head, emptyView("Nothing waiting on you", [
+        "When Claude needs you to settle something, it asks in chat and lists it in `docs/features/<name>/questions.json`.",
+        "Wording a phase adds or changes is listed in `wording-review.json`. Both show here."])];
     }
 
-    var container = h("div");
-    function onSaved(feature, entries) {
-      (cache.review || []).forEach(function (group) { if (group.feature === feature) group.entries = entries; });
-      clear(mainEl);
-      add(mainEl, renderReview(cache.review));
-    }
+    var waiting = all.filter(function (entry) { return !isAnswered(entry.item); });
+    var answered = all.filter(function (entry) {
+      if (!isAnswered(entry.item)) return false;
+      return entry.kind === "question" ? !entry.item.recordedOn : !entry.item.appliedOn;
+    });
+    var applied = all.filter(function (entry) { return entry.kind === "wording" && entry.item.appliedOn; });
 
-    var waiting = all.filter(function (item) { return !isAnswered(item.entry); });
-    var answered = all.filter(function (item) { return isAnswered(item.entry) && !item.entry.appliedOn; });
-    var applied = all.filter(function (item) { return item.entry.appliedOn; });
-    function cards(items) {
-      return h("div", { class: "stack" }, items.map(function (item) { return entryCard(item.feature, item.entry, onSaved); }));
-    }
-
-    add(container, [
-      pageHead("Wording review", "Every piece of text a phase adds or changes waits on your answer. Claude applies it in the next session."),
-      block("Waiting on you (" + waiting.length + ")", null, waiting.length ? cards(waiting) : h("div", { class: "card state" }, h("p", null, "All answered. Nice."))),
-      answered.length ? block("Answered, not applied yet (" + answered.length + ")", null, cards(answered)) : null,
-      applied.length ? block("Applied (" + applied.length + ")", null,
-        h("details", { class: "more" }, h("summary", null, "Show applied wording"), h("div", { style: "margin-top:12px" }, cards(applied)))) : null
-    ]);
-    return [container];
+    return [
+      head,
+      h("section", { class: "block review-queue", style: "margin-top:0" },
+        h("h2", null, "To answer (" + waiting.length + ")"),
+        waiting.length ? reviewCards(waiting) : h("div", { class: "card state" }, h("p", null, "All answered. Nice."))),
+      answered.length ? h("section", { class: "block review-queue quiet-group" },
+        h("h2", null, "Answered — Claude will record these (" + answered.length + ")"),
+        h("p", { class: "block-lead" }, "Claude writes each into the feature's decisions, or applies the wording, in the next session. Change an answer until then."),
+        reviewCards(answered)) : null,
+      applied.length ? h("section", { class: "block review-queue" }, h("h2", null, "Applied wording (" + applied.length + ")"),
+        h("details", { class: "more" }, h("summary", null, "Show applied wording"), h("div", { style: "margin-top:12px" }, reviewCards(applied)))) : null
+    ];
   }
 
   // ---------------------------------------------------------------- Usage
@@ -1487,9 +2016,14 @@ textarea, input[type="text"] {
     guide: { path: "/api/guide", render: renderGuide },
     features: { path: "/api/features", render: renderFeatures },
     tests: { path: "/api/tests", render: renderTests },
-    review: { path: "/api/review", render: renderReview },
+    review: { load: loadReview, render: renderReview },
+    todo: { load: loadTodo, render: renderTodo },
+    changes: { path: "/api/changes", render: renderChanges },
+    "not-started": { path: "/api/backlog", render: renderNotStarted },
     usage: { path: "/api/usage", render: renderUsage }
   };
+  var MAIL_TABS = ["features", "todo", "changes", "not-started"];
+  var COUNTED = { todo: "/api/todo", changes: "/api/changes", "not-started": "/api/backlog" };
   var currentSub = null;
 
   function tabSpec(tab) {
@@ -1504,16 +2038,22 @@ textarea, input[type="text"] {
     return meta.tabs.filter(function (tab) { return tab.id === tabId; })[0] || meta.tabs[0];
   }
 
-  // The counts come from /api/features, which every tab's numbers can be read from.
+  // The counts come from /api/features, and from the To do, Changes and Not started answers.
   function tabCount(tabId) {
     var features = cache.features;
+    if (tabId === "todo") {
+      if (!cache.todo || !features) return "";
+      return String(todoItems(features, cache.todo.sections).reduce(function (sum, item) { return sum + item.count; }, 0) || "");
+    }
+    if (tabId === "changes") return cache.changes ? String(changedFileCount(cache.changes) || "") : "";
+    if (tabId === "not-started") return cache["not-started"] ? String(cache["not-started"].epics.length || "") : "";
     if (!features) return "";
     function total(key) {
       return features.reduce(function (sum, feature) { return sum + ((feature.open || {})[key] || 0); }, 0);
     }
     if (tabId === "features") return String(features.length);
     if (tabId === "tests") return String(total("tests") || "");
-    if (tabId === "review") return String(total("wording") || "");
+    if (tabId === "review") return String(total("waiting") || "");
     return "";
   }
 
@@ -1537,11 +2077,11 @@ textarea, input[type="text"] {
     currentTab = tab.id;
     currentSub = sub || null;
     drawTabs();
-    document.title = (tab.title || tab.id) + " · " + (meta.repo || "flow board");
+    document.title = "Flow · " + (meta.repo || "this repo");
     if (refresh) delete cache[tab.id];
 
     if (cache[tab.id] !== undefined) {
-      if (tab.id === "features" && sameTab) paintFeatures(false);
+      if (MAIL_TABS.indexOf(tab.id) >= 0 && sameTab) paintMail(false);
       else paintTab(cache[tab.id]);
       return;
     }
@@ -1549,9 +2089,9 @@ textarea, input[type="text"] {
     clear(mainEl);
     mainEl.appendChild(loadingView("Loading " + (tab.title || tab.id) + "…"));
     var spec = tabSpec(tab);
-    api(spec.path).then(function (data) {
+    (spec.load ? spec.load() : api(spec.path)).then(function (data) {
       cache[tab.id] = data;
-      if (tab.id === "features") drawTabs();
+      drawTabs();
       if (currentTab === tab.id) paintTab(data);
     }, function (error) {
       if (currentTab !== tab.id) return;
@@ -1567,9 +2107,17 @@ textarea, input[type="text"] {
     show(tabId, parts[1] ? decodeURIComponent(parts[1]) : null);
   }
 
+  // The tabs whose counts show on the rail, read before they are opened.
+  function loadCounted() {
+    return Promise.all(Object.keys(COUNTED).map(function (tabId) {
+      return api(COUNTED[tabId]).then(function (data) { cache[tabId] = data; }, function () { /* the tab shows the error */ });
+    }));
+  }
+
   function refreshAll() {
     cache = {};
-    api("/api/features").then(function (data) { cache.features = data; drawTabs(); route(); }, function () { route(); });
+    var features = api("/api/features").then(function (data) { cache.features = data; }, function () { /* the tab shows the error */ });
+    Promise.all([features, loadCounted()]).then(function () { drawTabs(); route(); });
   }
 
   function drawMeta() {
@@ -1614,7 +2162,8 @@ textarea, input[type="text"] {
       drawMeta();
       return Promise.all([
         api("/api/actions").then(function (list) { actions = list || []; }, function () { actions = []; }),
-        api("/api/features").then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ })
+        api("/api/features").then(function (list) { cache.features = list; }, function () { /* the tab shows the error */ }),
+        loadCounted()
       ]);
     }).then(function () {
       window.addEventListener("hashchange", route);

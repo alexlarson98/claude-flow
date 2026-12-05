@@ -50,8 +50,17 @@ this). Third-party marketplaces don't update on their own otherwise. With it, Cl
 minutes of a session's first message, installs a new version and says "Plugin updated"; `/reload-plugins` loads
 it at once, or the next session does. Every repo on the plugin then runs the same version.
 
-To update by hand, run `claude plugin marketplace update claude-flow`, then `claude plugin update flow@claude-flow`.
-The version is in `.claude-plugin/plugin.json`.
+## Update the plugin
+
+1. `claude plugin marketplace update claude-flow`
+2. `claude plugin update flow@claude-flow --scope project`
+3. Restart Claude Code, or run `/reload-plugins`.
+
+With `"autoUpdate": true` on the marketplace entry (above), none of this is needed: a new version arrives within
+about ten minutes of a session's first message. The version is in `.claude-plugin/plugin.json`.
+
+To change the plugin itself, don't edit its files in a repo: run `/flow:suggest`, which sends the change to the
+plugin's repo as a GitHub issue.
 
 ## Set a repo up
 
@@ -99,9 +108,10 @@ Nothing is built, migrated or committed without your yes, and a yes to the plan 
 | `references/` | Outside facts the feature relies on, with source and whether checked |
 | `manual-tests.json` | The manual tests |
 | `wording-review.json` | Wording waiting on you |
+| `questions.json` | Questions waiting on you, and your answers |
 
-The **Open** line lists unticked review findings, manual tests with no `completedOn`, and wording that is
-unanswered or answered but not applied.
+The **Open** line lists unticked review findings, manual tests with no `completedOn`, questions unanswered or
+answered but not recorded in `decisions.md`, and wording unanswered or answered but not applied.
 
 A bug fix or wording change needs no folder. If it touches a risk in project.md, `flow:phase-reviewer` runs
 on it too.
@@ -161,21 +171,24 @@ the browser. It runs until the session ends.
 
 | Tab | Shows | On |
 |---|---|---|
-| Guide | Every skill, agent and hook, from the plugin and the repo, read from their files each time, plus `project.md` | Always |
-| Features | Each feature's current phase, next step, its phases' steps, and its open findings, tests and wording | Always |
+| Guide | Where to start, what runs each session and how to update the plugin, then every skill, agent and hook, from the plugin and the repo, read from their files each time, plus `project.md` | Always |
+| Features | Each feature's current phase, next step, what is waiting on you (answerable there), its phases' steps, open findings and tests, and its decisions | Always |
+| Review | Everything waiting on you, oldest first: questions, answered by picking an option or writing your own, then wording, with Keep, Use suggestion, Use old wording or Rewrite. Each takes a note | Always |
+| To do | Each feature's open steps, findings and what waits on you, then the unticked items of `docs/todo.md` under their headings | Always |
+| Changes | The branch, its uncommitted files grouped by top folder, and its commits since it left the default branch | Always |
+| Not started | The epics in `docs/backlog.md`'s **Order** table that have no feature folder yet | Always |
 | Tests | The manual tests, each with a Complete toggle that sets `completedOn` | `board.json` |
-| Review | The wording review, with Keep, Use suggestion, Use old wording or Rewrite, and a note | `board.json` |
 | Usage | The usage report from the session log | `board.json` |
 
 A repo builds on it in `.claude/flow/board/`, never by changing the plugin:
 
 | File | Does |
 |---|---|
-| `board.json` | `{ "tabs": ["tests", "review", "usage"] }`, any of the three |
+| `board.json` | `{ "tabs": ["tests", "usage"] }`, either or both |
 | `*.md`, `*.html` | A tab of the repo's own, titled from its first heading. `10-deploy.md` sorts before `20-data.md`. An HTML tab is one self-contained file: the board serves it nothing else from the folder |
 | `actions.json` | Buttons: `{ "actions": [{ "id": "seed", "label": "Seed LocalDB", "command": "bash scripts/seed", "tab": "guide", "confirm": "Wipe and reseed?" }] }`. A command runs from the repo root for up to two minutes, and its output shows under the button |
 
-A repo with its own test tools leaves Tests and Review off and keeps using those. Each run makes a token: the
+A repo with its own test tools leaves Tests off and keeps using those. Each run makes a token: the
 link `/flow:board` prints carries it, and the page sends it with every request, so nothing without the link (another
 site open in the browser, another program on the machine) can read the repo through the board, change files or run
 buttons. The API is in [board/CONTRACT.md](board/CONTRACT.md); the file formats it reads are in

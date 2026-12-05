@@ -78,6 +78,48 @@ WORDING = {"entries": [
      "answer": {"choice": "Keep", "answeredOn": "2026-12-01"}},
 ]}
 
+QUESTIONS = {"questions": [
+    {"id": "Q2", "asked": "2026-12-04", "phase": "2", "question": "Which job?", "context": "Two ways.",
+     "options": [{"id": "a", "label": "Timer", "detail": "Every 15 minutes"}, {"id": "b", "label": "Queue"}],
+     "recommended": "a"},
+    {"id": "Q1", "asked": "2026-12-01", "phase": "2", "question": "Name – é?", "context": "",
+     "options": [{"id": "a", "label": "Leagues"}], "recommended": "a"},
+    {"id": "Q3", "asked": "2026-12-01", "phase": "1", "question": "Answered", "context": "",
+     "options": [{"id": "a", "label": "Yes"}], "recommended": "a",
+     "answer": {"choice": "a", "answeredOn": "2026-12-02", "via": "chat"}},
+    {"id": "Q4", "asked": "2026-11-30", "phase": "1", "question": "Recorded", "context": "",
+     "options": [{"id": "a", "label": "Yes"}], "recommended": "a",
+     "answer": {"choice": "a", "answeredOn": "2026-12-01", "via": "board"}, "recordedOn": "2026-12-01"},
+]}
+
+# The shapes real decisions.md files take: a preamble, `(owner)` or no one named, a date with no title, wrapped
+# list items, paragraphs where an entry has no list, and a heading that is not a decision.
+DECISIONS = """# Decisions
+
+Newest first. A reversal is a new entry.
+
+## 2026-12-05: League settings, phase 3 (owner)
+
+- **S1. The commissioner can change the name** mid-league.
+  Why: matchups are drawn at the start.
+- **S2. Only the commissioner sees the form**, beside `Remove`.
+
+## 2026-11-28: Templates keep `*ngIf` for now
+
+Angular 21 converts them automatically. The owner kept
+the new syntax out of this phase.
+
+So the conversion was undone.
+
+## 2026-11-23
+
+* **Phases 4 and 5 become one.** The MVP needs odds.
+
+## Open questions
+
+- not a decision
+"""
+
 ACTIONS = {"actions": [
     {"id": "hello", "label": "Say hi", "command": "python -c \"print('hi')\"", "confirm": "Sure?"},
     {"id": "tests", "label": "Run tests", "command": "echo tests", "tab": "tests"},
@@ -105,15 +147,19 @@ def make_repo():
     write(root, feature + "reviews.md", REVIEWS)
     write(root, feature + "manual-tests.json", as_json(TESTS), newline="\r\n")
     write(root, feature + "wording-review.json", as_json(WORDING))
+    write(root, feature + "questions.json", as_json(QUESTIONS), newline="\r\n")
+    write(root, feature + "decisions.md", DECISIONS)
     write(root, "docs/features/no-readme/progress.md", PROGRESS)
     write(root, ".claude/flow/project.md", "# Project\n\nCommands here.\n")
-    write(root, ".claude/flow/board/board.json", json.dumps({"tabs": ["usage", "tests", "nonsense"]}))
+    write(root, ".claude/flow/board/board.json", json.dumps({"tabs": ["usage", "review", "tests", "nonsense"]}))
     write(root, ".claude/flow/board/actions.json", json.dumps(ACTIONS))
     write(root, ".claude/flow/board/20-notes.md", "Intro\n\n# Release notes\n\nText.\n")
     write(root, ".claude/flow/board/10-deploy.html", "<html><head><title>Deploy &amp; run</title></head></html>")
     write(root, ".claude/skills/migrate/SKILL.md", "---\nname: migrate\ndescription: \"Apply migrations.\"\n---\n\n# Migrate\n")
     write(root, ".claude/agents/helper.md", "---\nname: helper\ndescription: Helps.\n---\nBody.\n")
     write(root, ".claude/secret.txt", "secret")
+    write(root, "docs/todo.md", TODO)
+    write(root, "docs/backlog.md", BACKLOG)
     return root
 
 
@@ -158,10 +204,27 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(meta["repo"], os.path.basename(self.root))
         self.assertRegex(meta["pluginVersion"], r"^\d+\.\d+\.\d+$")
         self.assertEqual([(tab["id"], tab["kind"]) for tab in meta["tabs"]], [
-            ("guide", "builtin"), ("features", "builtin"), ("usage", "builtin"), ("tests", "builtin"),
+            ("guide", "builtin"), ("features", "builtin"), ("review", "builtin"), ("todo", "builtin"),
+            ("changes", "builtin"), ("not-started", "builtin"), ("usage", "builtin"), ("tests", "builtin"),
             ("deploy", "repo"), ("notes", "repo")])
-        self.assertEqual(meta["tabs"][4]["title"], "Deploy & run")
-        self.assertEqual(meta["tabs"][5]["title"], "Release notes")
+        self.assertEqual([tab["title"] for tab in meta["tabs"][2:6]], ["Review", "To do", "Changes", "Not started"])
+        self.assertEqual(meta["tabs"][8]["title"], "Deploy & run")
+        self.assertEqual(meta["tabs"][9]["title"], "Release notes")
+
+    def test_todo_changes_and_backlog_answer_with_the_token_only(self):
+        for path in ("/api/todo", "/api/changes", "/api/backlog"):
+            status, error = self.request("GET", path, token=False)
+            self.assertEqual((status, error["error"]), (403, "bad-token"), path)
+
+        _, todo = self.request("GET", "/api/todo")
+        _, changes = self.request("GET", "/api/changes")
+        _, backlog = self.request("GET", "/api/backlog")
+
+        self.assertEqual([section["title"] for section in todo["sections"]], ["Azure", "Frontend (`web/`)"])
+        self.assertEqual(changes["branch"], "feat/leagues")
+        self.assertIn("docs", [area["name"] for area in changes["uncommitted"]])
+        self.assertEqual([epic["title"] for epic in backlog["epics"]],
+                         ["Odds pipeline", "Data collection", "Training bettor (paid)", "Dark mode"])
 
     def test_guide_lists_plugin_and_repo_parts_with_how_to_invoke_them(self):
         _, guide = self.request("GET", "/api/guide")
@@ -195,7 +258,7 @@ class BoardTests(unittest.TestCase):
                          {"label": "Tested by hand", "done": True, "note": "dropped by the owner"})
         self.assertEqual([step["done"] for step in leagues["phases"][1]["steps"]],
                          [True, False, False, False, False])
-        self.assertEqual(leagues["open"], {"reviews": 1, "tests": 1, "wording": 2})
+        self.assertEqual(leagues["open"], {"reviews": 1, "tests": 1, "wording": 2, "questions": 2, "waiting": 3})
 
     def test_a_feature_reads_its_title_description_status_percent_date_and_branch(self):
         _, features = self.request("GET", "/api/features")
@@ -225,6 +288,77 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(leagues["reviews"], [{"kind": "Missing test", "text": "one"}])
         self.assertEqual(leagues["tests"], [{"id": "t1", "title": "Joins", "steps": ["Click `Join`"],
                                              "expect": "Joined", "group": "Phase 1"}])
+
+    def test_a_feature_lists_its_unanswered_questions_oldest_first_and_its_decisions(self):
+        _, features = self.request("GET", "/api/features")
+
+        leagues = features[0]
+        self.assertEqual([question["id"] for question in leagues["questions"]], ["Q1", "Q2"])
+        self.assertEqual(leagues["questions"][1], QUESTIONS["questions"][0])
+        self.assertEqual([(decision["date"], decision["by"]) for decision in leagues["decisions"]],
+                         [("2026-12-05", "owner"), ("2026-11-28", None), ("2026-11-23", None)])
+
+    def test_questions_answer_with_every_feature_file(self):
+        _, questions = self.request("GET", "/api/questions")
+
+        self.assertEqual([item["feature"] for item in questions], ["leagues"])
+        self.assertEqual([question["id"] for question in questions[0]["questions"]], ["Q2", "Q1", "Q3", "Q4"])
+
+    def test_answering_a_question_changes_only_its_lines(self):
+        path = self.feature_file("questions.json")
+        with open(path, "rb") as f:
+            before = f.read()
+        try:
+            status, questions = self.request("POST", "/api/questions/answer",
+                                             {"feature": "leagues", "id": "Q1", "choice": "a", "note": "Fine"})
+            with open(path, "rb") as f:
+                after = f.read()
+        finally:
+            with open(path, "wb") as f:
+                f.write(before)
+
+        self.assertEqual(status, 200)
+        answer = {"choice": "a", "note": "Fine", "answeredOn": date.today().isoformat(), "via": "board"}
+        self.assertEqual(questions[1]["answer"], answer)
+        expected = json.loads(json.dumps(QUESTIONS))
+        expected["questions"][1]["answer"] = answer
+        self.assertEqual(after, as_json(expected).replace("\n", "\r\n").encode("utf-8"))
+
+    def test_other_takes_the_owners_text(self):
+        path = self.feature_file("questions.json")
+        with open(path, "rb") as f:
+            before = f.read()
+        try:
+            status, questions = self.request("POST", "/api/questions/answer",
+                                             {"feature": "leagues", "id": "Q2", "choice": "other", "text": "Both"})
+        finally:
+            with open(path, "wb") as f:
+                f.write(before)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(questions[0]["answer"],
+                         {"choice": "other", "text": "Both", "answeredOn": date.today().isoformat(), "via": "board"})
+
+    def test_a_question_answer_the_files_cannot_take_is_refused(self):
+        refused = [
+            ({"feature": "leagues", "id": "Q2", "choice": "other"}, 400, "missing-text"),
+            ({"feature": "leagues", "id": "Q2", "choice": "other", "text": "  "}, 400, "missing-text"),
+            ({"feature": "leagues", "id": "Q2", "choice": "a", "note": {"evil": 1}}, 400, "bad-text"),
+            ({"feature": "leagues", "id": "Q2", "choice": "c"}, 400, "bad-choice"),
+            ({"feature": "leagues", "id": "Q9", "choice": "a"}, 404, "unknown-question"),
+            ({"feature": "nope", "id": "Q1", "choice": "a"}, 404, "unknown-feature"),
+            ({"feature": "leagues", "id": "Q4", "choice": "a"}, 409, "already-recorded"),
+        ]
+        path = self.feature_file("questions.json")
+        with open(path, "rb") as f:
+            before = f.read()
+        for body, expected_status, expected_error in refused:
+            with self.subTest(body=body):
+                status, error = self.request("POST", "/api/questions/answer", body)
+                self.assertEqual((status, error["error"]), (expected_status, expected_error))
+                self.assertTrue(error["message"])
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), before)
 
     def test_fonts_are_served_without_the_token_and_nothing_else_is(self):
         status, font = self.request("GET", "/fonts/rubik-variable.woff2", token=False)
@@ -259,14 +393,22 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(undone, before)
 
     def test_answering_wording_saves_the_answer(self):
-        status, entries = self.request("POST", "/api/review/answer",
-                                       {"feature": "leagues", "id": "w1", "choice": "rewrite", "text": "Hi", "note": "n"})
+        path = self.feature_file("wording-review.json")
+        with open(path, "rb") as f:
+            before = f.read()
+        try:
+            status, entries = self.request("POST", "/api/review/answer", {"feature": "leagues", "id": "w1",
+                                                                          "choice": "rewrite", "text": "Hi", "note": "n"})
+            with open(path, encoding="utf-8") as f:
+                saved = json.load(f)
+        finally:
+            with open(path, "wb") as f:
+                f.write(before)
 
         self.assertEqual(status, 200)
         self.assertEqual(entries[0]["answer"],
                          {"choice": "Rewrite", "text": "Hi", "note": "n", "answeredOn": date.today().isoformat()})
-        with open(self.feature_file("wording-review.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["entries"][0]["answer"]["choice"], "Rewrite")
+        self.assertEqual(saved["entries"][0]["answer"]["choice"], "Rewrite")
 
         status, error = self.request("POST", "/api/review/answer", {"feature": "leagues", "id": "w1", "choice": "maybe"})
         self.assertEqual((status, error["error"]), (400, "bad-choice"))
@@ -388,6 +530,19 @@ class BoardTests(unittest.TestCase):
         self.assertIsNone(usage["first"])
 
 
+class MetaWithoutBoardFileTests(unittest.TestCase):
+    def test_review_is_on_without_a_board_json(self):
+        root = tempfile.mkdtemp()
+        try:
+            subprocess.run(["git", "init", "-q", root], check=True)
+            tabs = [(tab["id"], tab["title"]) for tab in board.meta(root)["tabs"]]
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+        self.assertEqual(tabs, [("guide", "Guide"), ("features", "Features"), ("review", "Review"), ("todo", "To do"),
+                                ("changes", "Changes"), ("not-started", "Not started")])
+
+
 class TokenInjectionTests(unittest.TestCase):
     def test_the_token_goes_before_the_end_of_head(self):
         original = board.BOARD_FOLDER
@@ -460,6 +615,21 @@ class FeatureReaderTests(unittest.TestCase):
         self.assertEqual(feature_files.last_logged(progress), "2026-11-30")
         self.assertIsNone(feature_files.last_logged("# Progress\n"))
 
+    def test_decisions_read_each_dated_heading_with_its_items(self):
+        decisions = feature_files.parse_decisions(DECISIONS)
+
+        self.assertEqual(decisions, [
+            {"date": "2026-12-05", "title": "League settings, phase 3", "by": "owner", "items": [
+                "**S1. The commissioner can change the name** mid-league. Why: matchups are drawn at the start.",
+                "**S2. Only the commissioner sees the form**, beside `Remove`."]},
+            {"date": "2026-11-28", "title": "Templates keep `*ngIf` for now", "by": None, "items": [
+                "Angular 21 converts them automatically. The owner kept the new syntax out of this phase.",
+                "So the conversion was undone."]},
+            {"date": "2026-11-23", "title": "", "by": None, "items": [
+                "**Phases 4 and 5 become one.** The MVP needs odds."]},
+        ])
+        self.assertEqual(feature_files.parse_decisions("# Decisions\n\nNothing yet.\n"), [])
+
     def test_a_finding_without_a_bold_kind_keeps_its_text(self):
         reviews = "- [ ] plain finding\n  carried on.\n- [x] **Done.** gone\n"
         self.assertEqual(feature_files.open_findings(reviews), [{"kind": "", "text": "plain finding carried on."}])
@@ -490,6 +660,20 @@ class ByteOrderMarkTests(unittest.TestCase):
                          date.today().isoformat())
 
 
+    def test_answering_a_question_keeps_the_bom(self):
+        path = os.path.join(self.folder, "questions.json")
+        with open(path, "wb") as f:
+            f.write(feature_files.BOM + as_json(QUESTIONS).encode("utf-8"))
+
+        feature_files.answer_question(path, "Q2", "b", via="chat")
+
+        with open(path, "rb") as f:
+            raw = f.read()
+        self.assertTrue(raw.startswith(feature_files.BOM))
+        answer = json.loads(raw.decode("utf-8-sig"))["questions"][0]["answer"]
+        self.assertEqual(answer, {"choice": "b", "answeredOn": date.today().isoformat(), "via": "chat"})
+
+
 class SessionStatusTests(unittest.TestCase):
     """The start-of-session status reads the Open line from feature_status.py; its wording must not drift."""
 
@@ -508,6 +692,7 @@ class SessionStatusTests(unittest.TestCase):
             write(root, "docs/features/broken/progress.md", PROGRESS)
             write(root, "docs/features/broken/manual-tests.json", "{bad")
             write(root, "docs/features/broken/wording-review.json", "{bad")
+            write(root, "docs/features/broken/questions.json", "{bad")
 
             leagues = self.run_status(root, "feat/leagues")
             broken = self.run_status(root, "feat/broken")
@@ -517,14 +702,216 @@ class SessionStatusTests(unittest.TestCase):
         self.assertIn("Branch: feat/leagues\nFeature status, from docs/features/leagues/progress.md:\n"
                       "**Current phase:** 2, the week runs itself.\n\n", leagues)
         self.assertIn("\nOpen: 1 review findings unticked; manual tests not complete: t1; "
+                      "questions waiting on the owner: Q2, Q1; questions answered, not recorded: Q3; "
                       "wording waiting on the owner: w1; wording answered, not applied yet: w2\n", leagues)
-        self.assertIn("\nOpen: manual-tests.json is not valid JSON; wording-review.json is not valid JSON\n", broken)
+        self.assertIn("\nOpen: manual-tests.json is not valid JSON; questions.json is not valid JSON; "
+                      "wording-review.json is not valid JSON\n", broken)
 
     def test_nothing_open_says_so(self):
         folder = tempfile.mkdtemp()
         try:
-            self.assertEqual(feature_status.open_counts(folder), {"reviews": 0, "tests": 0, "wording": 0})
-            self.assertEqual(feature_status.open_line(folder), "Open: nothing (reviews, manual tests, wording).")
+            self.assertEqual(feature_status.open_counts(folder),
+                             {"reviews": 0, "tests": 0, "wording": 0, "questions": 0, "waiting": 0})
+            self.assertEqual(feature_status.open_line(folder),
+                             "Open: nothing (reviews, manual tests, questions, wording).")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+# The shape of a real docs/todo.md: a preamble, wrapped items, bold titles ending in `.` or `:`, a bold title
+# joined by a comma, an item with no bold, ticked items, a heading with only ticked items, and an indented item.
+TODO = """# Later
+
+Work deliberately put off. Tick an item when it is done.
+
+## Azure
+
+- [ ] **Rotate the SQL admin password.** It sat in plain text. Steps:
+      [secrets.md](secrets.md#rotate).
+- [x] **Turn off basic auth.** Done.
+- [ ] **Data protection:** backup retention, a delete lock.
+- [ ] **Application Insights for the API**, with a daily cap.
+
+## Repository
+
+- [x] **One repo.** Done 2026-11-23.
+
+## Frontend (`web/`)
+
+- [ ] Decide whether to offer NBA and NHL. Both are in `oddsapi.json`.
+- [ ] **Templates to `@if`.** Deprecated since Angular 20.
+      - [ ] an indented step, not an item of its own
+"""
+
+# The shape of a real docs/backlog.md: a strategy section before the order, a first epic linked to its feature
+# folder, the rest to their sections, `---` between sections, and a row whose epic is a bare title.
+BACKLOG = """# Backlog
+
+Product epics.
+
+## Strategy
+
+1. **Leagues among friends** bring users in.
+
+## Order
+
+| # | Epic | Why now |
+|---|---|---|
+| 0 | [Odds pipeline](features/odds-pipeline/README.md) | The foundation. Everything depends on it |
+| 1 | [Leagues](#1-leagues) | The growth engine |
+| 2 | [Data collection](#2-data-collection) | Closing lines can't be **backfilled** |
+| 7 | [Training bettor (paid)](#7-training-bettor-paid) | After leagues prove out |
+| 9 | Dark mode | Players asked |
+
+---
+
+## 1. Leagues
+
+Friends compete.
+
+---
+
+## 2. Data collection
+
+Capture closing lines.
+
+### Stories
+
+- Store the closing line.
+
+---
+
+## 7. Training bettor (paid)
+
+About $25 a year.
+"""
+
+
+class TodoReaderTests(unittest.TestCase):
+    def test_lists_the_open_items_under_each_heading_with_their_markdown(self):
+        sections = feature_files.todo_sections(TODO)
+
+        self.assertEqual([section["title"] for section in sections], ["Azure", "Frontend (`web/`)"])
+        self.assertEqual(sections[0]["items"], [
+            {"title": "Rotate the SQL admin password", "detail": "It sat in plain text. Steps: [secrets.md](secrets.md#rotate)."},
+            {"title": "Data protection", "detail": "backup retention, a delete lock."},
+            {"title": "Application Insights for the API", "detail": "with a daily cap."},
+        ])
+        self.assertEqual(sections[1]["items"], [
+            {"title": "Decide whether to offer NBA and NHL. Both are in `oddsapi.json`", "detail": ""},
+            {"title": "Templates to `@if`", "detail": "Deprecated since Angular 20."},
+        ])
+
+    def test_a_missing_todo_md_is_empty(self):
+        root = tempfile.mkdtemp()
+        try:
+            self.assertEqual(board.todo(root), {"sections": []})
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+class BacklogReaderTests(unittest.TestCase):
+    def test_lists_the_order_table_without_epics_that_have_a_feature(self):
+        epics = feature_files.backlog_epics(BACKLOG, {"odds-pipeline", "leagues"})
+
+        self.assertEqual([(epic["number"], epic["title"]) for epic in epics],
+                         [(2, "Data collection"), (7, "Training bettor (paid)"), (9, "Dark mode")])
+        self.assertEqual(epics[0]["why"], "Closing lines can't be **backfilled**")
+        self.assertEqual(epics[0]["body"], "Capture closing lines.\n\n### Stories\n\n- Store the closing line.")
+        self.assertEqual(epics[1]["body"], "About $25 a year.")
+        self.assertEqual(epics[2]["body"], "")
+
+    def test_an_epic_is_started_when_a_feature_has_its_title_or_its_folder(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(root, "docs/backlog.md", BACKLOG)
+            write(root, "docs/features/odds-pipeline/README.md", "# Odds\n")
+            write(root, "docs/features/league-mvp/README.md", "# Leagues\n")
+            titles = [epic["title"] for epic in board.backlog(root)["epics"]]
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+        self.assertEqual(titles, ["Data collection", "Training bettor (paid)", "Dark mode"])
+
+    def test_the_template_backlog_lists_its_one_epic(self):
+        with open(os.path.join(os.path.dirname(SCRIPTS), "templates", "backlog.md"), encoding="utf-8") as f:
+            epics = feature_files.backlog_epics(f.read(), set())
+
+        self.assertEqual([(epic["number"], epic["title"]) for epic in epics], [(1, "<Epic>")])
+
+    def test_a_missing_backlog_md_is_empty(self):
+        root = tempfile.mkdtemp()
+        try:
+            self.assertEqual(board.backlog(root), {"epics": []})
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+def git_in(root, *args):
+    subprocess.run(["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                    "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+
+class ChangesTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        git_in(self.root, "init", "-q", "-b", "main")
+        write(self.root, "README.md", "one\n")
+        write(self.root, "docs/old.md", "old\n")
+        git_in(self.root, "add", ".")
+        git_in(self.root, "commit", "-q", "-m", "First on main")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_a_remote_main_ahead_of_the_local_one_is_the_base(self):
+        clone = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, clone, True)
+        git_in(clone, "clone", "-q", self.root, ".")
+        write(self.root, "later.md", "later\n")
+        git_in(self.root, "add", ".")
+        git_in(self.root, "commit", "-q", "-m", "Later on main")
+        git_in(clone, "fetch", "-q")
+        git_in(clone, "checkout", "-q", "-b", "feat/thing", "origin/main")
+        write(clone, "thing.md", "thing\n")
+        git_in(clone, "add", ".")
+        git_in(clone, "commit", "-q", "-m", "The thing")
+
+        changes = board.changes(clone)
+
+        self.assertEqual(changes["base"], "main")
+        self.assertEqual([commit["message"] for commit in changes["commits"]], ["The thing"])
+
+    def test_a_branch_lists_its_uncommitted_files_by_area_and_its_commits_since_main(self):
+        git_in(self.root, "checkout", "-q", "-b", "feat/leagues")
+        write(self.root, "web/src/app.ts", "app\n")
+        git_in(self.root, "add", ".")
+        git_in(self.root, "commit", "-q", "-m", "Leagues: the app")
+        write(self.root, "README.md", "two\n")
+        write(self.root, "web/src/new file.ts", "new\n")
+        os.remove(os.path.join(self.root, "docs", "old.md"))
+
+        changes = board.changes(self.root)
+
+        self.assertEqual((changes["branch"], changes["base"]), ("feat/leagues", "main"))
+        self.assertEqual(changes["uncommitted"], [
+            {"name": "Root", "files": [{"path": "README.md", "change": "changed"}]},
+            {"name": "docs", "files": [{"path": "docs/old.md", "change": "deleted"}]},
+            {"name": "web", "files": [{"path": "web/src/new file.ts", "change": "new"}]},
+        ])
+        self.assertEqual([commit["message"] for commit in changes["commits"]], ["Leagues: the app"])
+        self.assertRegex(changes["commits"][0]["date"], r"^\d{4}-\d\d-\d\d$")
+
+    def test_the_default_branch_lists_its_latest_commits(self):
+        changes = board.changes(self.root)
+
+        self.assertEqual((changes["branch"], changes["base"], changes["uncommitted"]), ("main", "", []))
+        self.assertEqual([commit["message"] for commit in changes["commits"]], ["First on main"])
+
+    def test_a_folder_that_is_not_a_repo_has_no_changes(self):
+        folder = tempfile.mkdtemp()
+        try:
+            self.assertEqual(board.changes(folder), {"branch": "", "base": "", "uncommitted": [], "commits": []})
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
