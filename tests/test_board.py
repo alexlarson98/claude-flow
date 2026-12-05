@@ -204,12 +204,12 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(meta["repo"], os.path.basename(self.root))
         self.assertRegex(meta["pluginVersion"], r"^\d+\.\d+\.\d+$")
         self.assertEqual([(tab["id"], tab["kind"]) for tab in meta["tabs"]], [
-            ("guide", "builtin"), ("features", "builtin"), ("review", "builtin"), ("todo", "builtin"),
+            ("guide", "builtin"), ("features", "builtin"), ("todo", "builtin"),
             ("changes", "builtin"), ("not-started", "builtin"), ("usage", "builtin"), ("tests", "builtin"),
             ("deploy", "repo"), ("notes", "repo")])
-        self.assertEqual([tab["title"] for tab in meta["tabs"][2:6]], ["Review", "To do", "Changes", "Not started"])
-        self.assertEqual(meta["tabs"][8]["title"], "Deploy & run")
-        self.assertEqual(meta["tabs"][9]["title"], "Release notes")
+        self.assertEqual([tab["title"] for tab in meta["tabs"][2:5]], ["To do", "Changes", "Not started"])
+        self.assertEqual(meta["tabs"][7]["title"], "Deploy & run")
+        self.assertEqual(meta["tabs"][8]["title"], "Release notes")
 
     def test_todo_changes_and_backlog_answer_with_the_token_only(self):
         for path in ("/api/todo", "/api/changes", "/api/backlog"):
@@ -531,7 +531,7 @@ class BoardTests(unittest.TestCase):
 
 
 class MetaWithoutBoardFileTests(unittest.TestCase):
-    def test_review_is_on_without_a_board_json(self):
+    def test_the_builtin_tabs_are_on_without_a_board_json(self):
         root = tempfile.mkdtemp()
         try:
             subprocess.run(["git", "init", "-q", root], check=True)
@@ -539,8 +539,8 @@ class MetaWithoutBoardFileTests(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
-        self.assertEqual(tabs, [("guide", "Guide"), ("features", "Features"), ("review", "Review"), ("todo", "To do"),
-                                ("changes", "Changes"), ("not-started", "Not started")])
+        self.assertEqual(tabs, [("guide", "Guide"), ("features", "Features"), ("todo", "To do"), ("changes", "Changes"),
+                                ("not-started", "Not started")])
 
 
 class TokenInjectionTests(unittest.TestCase):

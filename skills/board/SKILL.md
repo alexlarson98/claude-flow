@@ -13,8 +13,8 @@ description: Open the project board in the browser - a guide to every skill, age
    Python 3 on the PATH.
 3. It runs until the session ends or the owner asks to stop it.
 
-The board always shows **Guide**, **Features**, **Review**, where the owner answers the questions and wording
-waiting on them, **To do** (open steps and `docs/todo.md`), **Changes** (uncommitted files and the branch's
+The board always shows **Guide**, **Features**, where each feature's page holds the questions and wording waiting
+on the owner, to answer there, **To do** (open steps and `docs/todo.md`), **Changes** (uncommitted files and the branch's
 commits) and **Not started** (`docs/backlog.md`'s epics with no feature yet). A repo turns on more in `.claude/flow/board/`:
 
 | File | Does |
