@@ -254,6 +254,14 @@ main.mail > * { max-width: none; }
 .reader:focus { outline: none; }
 .reader > * { max-width: 760px; }
 .back { display: none; }
+.pane-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+.pane-tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: -1px; border: 0;
+  border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer;
+}
+.pane-tab:hover { color: var(--text); }
+.pane-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-text); }
+.pane-tab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .headline { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .headline p { margin-top: 8px; color: var(--muted); }
 .percent { flex: none; font-size: 48px; line-height: 1; font-weight: 700; }
@@ -1170,23 +1178,16 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
         (decision.items || []).length ? h("ul", null, decision.items.map(function (item) { return h("li", null, inline(item)); })) : null));
   }
 
-  var DECISIONS_SHOWN = 3;
 
   function decisionsSection(feature) {
     var decisions = (feature.decisions || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     if (!decisions.length) return null;
-    var first = decisions.slice(0, DECISIONS_SHOWN);
-    var earlier = decisions.slice(DECISIONS_SHOWN);
-    return h("section", { class: "decisions" },
-      h("h2", null, "Decisions (" + decisions.length + ")"),
-      h("ol", { class: "decision-list" }, first.map(decisionEntry)),
-      earlier.length ? h("details", { class: "more" }, h("summary", null, "Show " + plural(earlier.length, "earlier decision", "earlier decisions")),
-        h("ol", { class: "decision-list" }, earlier.map(decisionEntry))) : null);
+    return h("section", { class: "decisions" }, h("ol", { class: "decision-list" }, decisions.map(decisionEntry)));
   }
 
   function featureReader(feature) {
-    var phases = feature.phases || [];
-    var stepped = phasesWithSteps(phases);
+    var sections = paneSections(feature);
+    var shown = sections.filter(function (section) { return section.id === paneTab; })[0] || sections[0];
     return [
       h("a", { class: "back", href: "#features" }, "← All features"),
       h("header", { class: "headline" },
@@ -1198,16 +1199,70 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
             h("span", null, "docs/features/" + feature.name + "/"))),
         h("span", { class: "percent" }, feature.percent + "%")),
       meter(feature.percent, feature.status === "done", feature.title),
+      paneTabStrip(sections, shown),
+      h("div", { role: "tabpanel", id: "pane-panel", "aria-labelledby": "pane-tab-" + shown.id }, shown.body())
+    ];
+  }
+
+  function overviewSection(feature) {
+    var phases = feature.phases || [];
+    var stepped = phasesWithSteps(phases);
+    return [
       feature.nextStep ? h("section", { class: "next-step" }, h("h2", null, "Next step"), h("p", null, inline(capitalised(feature.nextStep)))) : null,
-      reviewSection(feature),
       findingsSection(feature),
-      testsSectionFor(feature),
       h("h2", null, "Phases"),
       phases.length
         ? h("ol", { class: "phases" }, phases.map(function (phase) { return phaseRow(phase, stepped.indexOf(phase) >= 0); }))
-        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list.")),
-      decisionsSection(feature)
+        : h("p", { class: "muted" }, inline("No phases yet. They show once the README has a `## Phases` list."))
     ];
+  }
+
+  // The open tab stays chosen from feature to feature, so the owner can work through one kind across them.
+  var paneTab = "overview";
+
+  function paneSections(feature) {
+    var open = feature.open || {};
+    var sections = [
+      { id: "overview", title: "Overview", count: 0, body: function () { return overviewSection(feature); } },
+      { id: "review", title: "Review", count: open.waiting || 0, body: function () {
+        var parts = reviewSection(feature).filter(Boolean);
+        return parts.length ? parts : h("div", { class: "card state" }, h("p", null, "Nothing waiting on you for this feature."));
+      } }
+    ];
+    if ((feature.tests || []).length) {
+      sections.push({ id: "tests", title: "Tests", count: open.tests || 0, body: function () { return testsSectionFor(feature); } });
+    }
+    sections.push({ id: "decisions", title: "Decisions", count: (feature.decisions || []).length, body: function () {
+      return decisionsSection(feature) || h("div", { class: "card state" }, h("p", null, inline("No decisions yet. They show once `decisions.md` has dated entries.")));
+    } });
+    return sections;
+  }
+
+  function paneTabStrip(sections, shown) {
+    var strip = h("div", { class: "pane-tabs", role: "tablist", "aria-label": "Feature" }, sections.map(function (section) {
+      var selected = section === shown;
+      var button = h("button", { type: "button", class: "pane-tab", role: "tab", id: "pane-tab-" + section.id,
+        "aria-selected": selected ? "true" : "false", "aria-controls": "pane-panel", tabindex: selected ? "0" : "-1" },
+        section.title, section.count ? h("span", { class: "badge" + (section.id === "review" ? " warn" : "") }, String(section.count)) : null);
+      button.addEventListener("click", function () { choosePaneTab(section.id); });
+      return button;
+    }));
+    strip.addEventListener("keydown", function (event) {
+      var step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      var index = sections.indexOf(shown) + step;
+      var next = sections[(index + sections.length) % sections.length];
+      choosePaneTab(next.id);
+      var button = document.getElementById("pane-tab-" + next.id);
+      if (button) button.focus();
+    });
+    return strip;
+  }
+
+  function choosePaneTab(id) {
+    paneTab = id;
+    paintMail(false);
   }
 
   function queueOrder(features) {
@@ -1266,7 +1321,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var reader = h("article", { class: "reader", id: "reader", tabindex: "-1", "aria-label": open.title || open.name }, featureReader(open));
     var queue = h("nav", { class: "queue", id: "queue", "aria-label": "Features" }, rows);
     queue.addEventListener("keydown", moveWithArrows);
-    reader.dataset.key = open.name;
+    reader.dataset.key = open.name + ":" + paneTab;
     return [queue, reader];
   }
 
