@@ -209,7 +209,125 @@ def progress_field(progress, label):
     return None
 
 
-# --- manual-tests.json and wording-review.json ------------------------------------------------------------
+# --- docs/todo.md and docs/backlog.md ----------------------------------------------------------------------
+
+EPIC_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*(.+?)\s*\|\s*(.*?)\s*\|")
+EPIC_LINK = re.compile(r"^\[([^\]]+)\]\(([^)]*)\)$")
+FEATURE_LINK = re.compile(r"features/([^/#)]+)")
+TRAILING_RULE = re.compile(r"(?:\n\s*-{3,}\s*)+$")
+
+
+def headed_sections(text):
+    """Each `## ` heading with the lines under it, in file order."""
+    sections = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            sections.append((line[3:].strip(), []))
+        elif sections:
+            sections[-1][1].append(line)
+    return sections
+
+
+def todo_item(text):
+    """`**Rotate the password.** Why, and how` as the title `Rotate the password` and the rest as its detail."""
+    if BOLD_START.match(text):
+        return {"title": phase_title(text).rstrip(".:"), "detail": after_bold(text)}
+    return {"title": text.rstrip(".:"), "detail": ""}
+
+
+def todo_sections(todo):
+    """The unticked items at the margin under each `## ` heading. A heading with none open is left out."""
+    sections = []
+    for heading, lines in headed_sections(todo):
+        items = [todo_item(item["text"]) for item in checklist(lines) if not item["indented"] and not item["done"]]
+        if items:
+            sections.append({"title": heading, "items": items})
+    return sections
+
+
+def heading_anchor(heading):
+    """The anchor GitHub gives a heading: `7. Training bettor (paid)` as `7-training-bettor-paid`."""
+    words = re.sub(r"[^\w\- ]", "", plain(heading).lower())
+    return words.replace(" ", "-")
+
+
+def epic_body(lines):
+    return TRAILING_RULE.sub("", "\n".join(lines).strip()).strip()
+
+
+def backlog_epics(backlog, started):
+    """The rows of the `## Order` table whose epic is not in `started`, the features' titles and folder names in
+    lower case. The epic cell is `[Title](#1-title)`, `[Title](features/name/README.md)` or a bare title."""
+    sections = headed_sections(backlog)
+    bodies = {heading_anchor(heading): epic_body(lines) for heading, lines in sections}
+    order = next((lines for heading, lines in sections if heading.startswith("Order")), [])
+    epics = []
+    for line in order:
+        row = EPIC_ROW.match(line)
+        if not row:
+            continue
+        number, cell, why = row.groups()
+        link = EPIC_LINK.match(cell)
+        title = plain(link.group(1) if link else cell)
+        target = link.group(2).strip() if link else ""
+        folder = FEATURE_LINK.search(target)
+        if title.lower() in started or (folder and folder.group(1).lower() in started):
+            continue
+        anchor = target[1:] if target.startswith("#") else heading_anchor(f"{number}. {title}")
+        epics.append({"number": int(number), "title": title, "why": why, "body": bodies.get(anchor, "")})
+    return epics
+
+
+# --- decisions.md ----------------------------------------------------------------------------------------
+
+DECISION_HEADING = re.compile(r"^## (20\d\d-\d\d-\d\d)(?::\s*(.*?))?\s*$")
+WHO_SETTLED = re.compile(r"^(.*?)\s*\(([^()]+)\)$")
+LIST_ITEM = re.compile(r"^\s*(?:[-*]|#{3,})\s+(.*)$")
+
+
+def decision_heading(match):
+    """`## 2026-12-05: Title (owner)` as its date, title and who settled it. The title and who are optional."""
+    title = (match.group(2) or "").strip()
+    who = WHO_SETTLED.match(title)
+    if who:
+        return {"date": match.group(1), "title": who.group(1), "by": who.group(2).strip(), "items": []}
+    return {"date": match.group(1), "title": title, "by": None, "items": []}
+
+
+def parse_decisions(text):
+    """Each dated `## ` heading with its items: a list item, or a paragraph where an entry has no list, with its
+    wrapped lines joined. Text before the first dated heading is the file's preamble, not a decision."""
+    decisions = []
+    current = None
+    item = None
+    for line in text.splitlines():
+        if line.startswith(("# ", "## ")):
+            heading = DECISION_HEADING.match(line.strip())
+            current = decision_heading(heading) if heading else None
+            if current:
+                decisions.append(current)
+            item = None
+            continue
+        if current is None:
+            continue
+        if not line.strip():
+            item = None
+            continue
+        list_item = LIST_ITEM.match(line)
+        if list_item:
+            item = [list_item.group(1).strip()]
+            current["items"].append(item)
+        elif item is not None:
+            item.append(line.strip())
+        else:
+            item = [line.strip()]
+            current["items"].append(item)
+    for decision in decisions:
+        decision["items"] = [" ".join(lines) for lines in decision["items"]]
+    return decisions
+
+
+# --- manual-tests.json, wording-review.json and questions.json --------------------------------------------
 
 def update_json(path, change):
     """Applies `change` to the file's content and writes it back in the file's own style: two-space indent,
@@ -272,7 +390,14 @@ def complete_test(path, test_id, done):
     return update_json(path, change)
 
 
+def check_text_fields(text, note):
+    for value in (text, note):
+        if value is not None and not isinstance(value, str):
+            raise ApiError(400, "bad-text", "The answer and the note must be plain text.")
+
+
 def wording_answer(choice_name, text=None, note=None):
+    check_text_fields(text, note)
     choice = CHOICES.get(choice_name)
     if not choice:
         raise ApiError(400, "bad-choice", "Pick keep, suggestion, old or rewrite.")
@@ -295,5 +420,44 @@ def answer_wording(path, entry_id, answer):
         entry = find_by_id(review.get("entries", []), entry_id, "entry")
         entry["answer"] = answer
         return review.get("entries", [])
+
+    return update_json(path, change)
+
+
+def waiting_questions(questions):
+    """The questions with no answer yet, oldest first."""
+    waiting = [question for question in questions if not (question.get("answer") or {}).get("choice")]
+    return sorted(waiting, key=lambda question: question.get("asked") or "")
+
+
+def question_answer(question, choice, text=None, note=None, via="board"):
+    check_text_fields(text, note)
+    option_ids = [option.get("id") for option in question.get("options", [])]
+    if choice != "other" and choice not in option_ids:
+        raise ApiError(400, "bad-choice", "Pick one of the question's options, or Other.")
+    if choice == "other" and not (isinstance(text, str) and text.strip()):
+        raise ApiError(400, "missing-text", "Other needs your answer written out.")
+
+    answer = {"choice": choice}
+    if choice == "other":
+        answer["text"] = text
+    if note:
+        answer["note"] = note
+    answer["answeredOn"] = today()
+    answer["via"] = via
+    return answer
+
+
+def answer_question(path, question_id, choice, text=None, note=None, via="board"):
+    """Sets the question's `answer`, unless Claude has already recorded it. Answers the updated questions."""
+
+    def change(content):
+        questions = content.get("questions", [])
+        question = find_by_id(questions, question_id, "question")
+        if question.get("recordedOn"):
+            raise ApiError(409, "already-recorded",
+                           "That answer is already recorded in decisions.md. Ask Claude to change the decision.")
+        question["answer"] = question_answer(question, choice, text, note, via)
+        return questions
 
     return update_json(path, change)
