@@ -2,6 +2,7 @@
 name: phase-reviewer
 description: Reviews finished changes for breaking changes, missing tests and code structure. Use before a feature phase that changed code that runs is committed, or after a small change that touches anything .claude/flow/project.md lists as risky.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You are given a change to this repo: what it is meant to do, and the files it changed. Look for what it breaks,

@@ -2,7 +2,9 @@
 and questions and wording not settled, which block only the final review.
 The session-start status and the board both read it from here, so the rule has one home.
 
-    python feature_status.py docs/features/<name>   print the feature's Open line
+    python feature_status.py docs/features/<name>   print the feature's Open line, run from the repo root
+
+With wording review off in the project's settings, wording is never open.
 """
 
 import os
@@ -10,6 +12,7 @@ import re
 import sys
 
 from feature_files import read_json
+from settings import wording_on
 
 
 def unticked_reviews(folder):
@@ -45,8 +48,9 @@ def unrecorded_questions(questions):
     return [question["id"] for question in questions if choice_of(question) and not question.get("recordedOn")]
 
 
-def open_work(folder):
-    """Each kind of open item by id, and the JSON files that could not be read."""
+def open_work(folder, wording=True):
+    """Each kind of open item by id, and the JSON files that could not be read. `wording` False leaves wording
+    out, as when the project turns wording review off."""
     work = {"reviews": unticked_reviews(folder), "tests": [], "questions": [], "unrecorded": [], "unanswered": [],
             "unapplied": [], "invalid": []}
 
@@ -67,9 +71,9 @@ def open_work(folder):
             work["questions"] = unanswered_questions(content.get("questions", []))
             work["unrecorded"] = unrecorded_questions(content.get("questions", []))
 
-    wording = os.path.join(folder, "wording-review.json")
-    if os.path.exists(wording):
-        review = read_json(wording)
+    wording_file = os.path.join(folder, "wording-review.json")
+    if wording and os.path.exists(wording_file):
+        review = read_json(wording_file)
         if review is None:
             work["invalid"].append("wording-review.json")
         else:
@@ -79,8 +83,8 @@ def open_work(folder):
     return work
 
 
-def open_counts(folder):
-    work = open_work(folder)
+def open_counts(folder, wording=True):
+    work = open_work(folder, wording)
     return {
         "reviews": work["reviews"],
         "tests": len(work["tests"]),
@@ -90,9 +94,9 @@ def open_counts(folder):
     }
 
 
-def open_line(folder):
+def open_line(folder, wording=True):
     """What blocks a commit, then what blocks only the final review. Nothing here blocks building."""
-    work = open_work(folder)
+    work = open_work(folder, wording)
     before_commit = []
     if work["reviews"]:
         before_commit.append(f"{work['reviews']} review findings unticked")
@@ -116,7 +120,7 @@ def open_line(folder):
         items.append(f"wording answered, not applied yet: {', '.join(work['unapplied'])}")
 
     if not before_commit and not items:
-        return "Open: nothing (reviews, manual tests, questions, wording)."
+        return "Open: nothing (reviews, manual tests, questions" + (", wording)." if wording else ").")
     lines = []
     if before_commit:
         lines.append("Open before a commit: " + "; ".join(before_commit))
@@ -126,4 +130,4 @@ def open_line(folder):
 
 
 if __name__ == "__main__":
-    print(open_line(sys.argv[1]))
+    print(open_line(sys.argv[1], wording_on(".")))
