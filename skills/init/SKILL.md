@@ -6,7 +6,7 @@ description: Set a repo up for the flow plugin, new or existing - CLAUDE.md, .cl
 # Set a repo up for flow
 
 The flow plugin brings the feature workflow (`/flow:feature`), its agents (`flow:code-scout`,
-`flow:phase-reviewer`), the usage log and `/flow:ai-tune`. A plugin's own CLAUDE.md is not loaded, so the
+`flow:phase-reviewer`, `flow:release-check`) and the board (`/flow:board`). A plugin's own CLAUDE.md is not loaded, so the
 standing rules have to live in the repo's files. This skill writes them.
 
 The templates are in `${CLAUDE_PLUGIN_ROOT}/templates/`.
@@ -70,15 +70,13 @@ so a session doesn't carry its whole history into every turn.
 
 ### Git
 
-Claude Code doesn't ignore its own personal files, and flow's usage log and suggestions notepad belong to the
-machine, not the project, so `.gitignore` gets:
+Claude Code doesn't ignore its own personal files, and flow's suggestions notepad belongs to the machine, not
+the project, so `.gitignore` gets:
 
 ```
 # flow
 .claude/settings.local.json
 .claude/flow/suggestions.md
-.claude/flow/framework-paths
-docs/ai-usage/
 ```
 
 and `.gitattributes`, so the shell scripts keep working when checked out on Windows:

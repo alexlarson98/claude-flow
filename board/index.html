@@ -223,9 +223,7 @@ details.more > .md { margin-top: 10px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 500; color: var(--muted); font-size: 13px; background: var(--raised); }
-td.num, th.num { text-align: right; }
 tr:last-child td { border-bottom: 0; }
-.table-card { padding: 0; overflow: hidden; }
 
 /* Features: a queue on the left, the open feature on the right, each scrolling by itself. */
 main.mail { padding: 0; height: 100dvh; display: grid; grid-template-columns: 360px minmax(0, 1fr); }
@@ -404,13 +402,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 .decision ul li::marker { color: var(--muted); }
 .decisions details.more { border-top: 1px solid var(--line); }
 
-/* Usage */
-.figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.figure .value { font-size: 30px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
-.figure.hero { background: var(--accent-soft); border-color: transparent; }
-.figure.hero .value { font-size: 48px; color: var(--accent-text); }
-.figure .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
-
 /* Actions */
 .actions { display: grid; gap: 12px; }
 .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -468,7 +459,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   .row-toggle { grid-template-columns: 14px minmax(0, 1fr); }
   .row-purpose { grid-column: 2; white-space: normal; }
   .row-when { grid-column: 2; }
-  .figure.hero .value { font-size: 40px; }
 }
 </style>
 </head>
@@ -821,14 +811,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   function plural(count, one, many) { return count + " " + (count === 1 ? one : many); }
 
-  function formatNumber(value) {
-    if (typeof value !== "number") return value === null || value === undefined ? "" : String(value);
-    if (Math.abs(value) >= 1e6) return (value / 1e6).toFixed(1) + "M";
-    if (Math.abs(value) >= 1e4) return Math.round(value / 1000) + "k";
-    if (Math.abs(value) >= 1000) return (value / 1000).toFixed(1) + "k";
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
-  }
-
   // ---------------------------------------------------------------- Actions
 
   function actionsFor(tabId) {
@@ -980,10 +962,12 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   // The commands come at once; the button server's buttons follow, so a server that is down never holds up the page.
   var buttonsAsked = 0;
+  var actionsAnswer = null;
 
   function loadButtons() {
     var asked = ++buttonsAsked;
     return api("/api/actions").then(function (data) {
+      actionsAnswer = data;
       actions = (data && data.actions) || [];
       buttonServer = (data && data.server) || null;
       if (buttonServer && !buttonServer.error) loadServerButtons(asked);
@@ -1055,16 +1039,17 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   var PHASE_STEPS = [
     ["flow:code-scout", "finds the code to reuse and what the change reaches."],
     ["Designed", "Claude proposes the design; nothing is built before your yes."],
-    ["Built", "code and tests; wording for you shows on the feature's page."],
-    ["Reviewed", "`flow:phase-reviewer` looks for breaking changes, missing tests and code in the wrong shape."],
-    ["Tested by hand", "you tick the manual tests."],
-    ["Shipped", "the Open line is clear, the log moves to history.md, and a commit is offered."]
+    ["Built", "code, its tests and the tests for you to run by hand. No checks stop the work along the way."],
+    ["Reviewed", "before the commit: the full tests pass and, if the phase changed code that runs, `flow:phase-reviewer` looks for breaking changes, missing tests and code in the wrong shape."],
+    ["Shipped", "committed with your yes. The next phase can start."],
+    ["Tested by hand", "you tick the manual tests, any time before the final review."],
+    ["Final review", "once per feature, while the pull request is a draft: `flow:release-check` and `/security-review` run if the branch touches what they cover, then every finding, test, question and piece of wording is settled and the pull request is marked ready."]
   ];
   var UPDATE_COMMANDS = [
     "claude plugin marketplace update claude-flow",
     "claude plugin update flow@claude-flow --scope project"
   ];
-  var HOOK_WHEN = { SessionStart: "Each session start", SessionEnd: "Each session end" };
+  var HOOK_WHEN = { SessionStart: "Each session start" };
 
   function guideCard(title, content) {
     return h("section", { class: "card guide-card" }, h("h2", null, title), content);
@@ -1082,8 +1067,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 
   function sessionCard() {
     return guideCard("Each session", [
-      h("p", null, inline("**At the start** a hook prints the branch's feature, its next step and what is open.")),
-      h("p", null, inline("**At the end** another logs the session's size, which `/flow:ai-tune` reads."))]);
+      h("p", null, inline("**At the start** a hook prints the branch's feature, its next step and what is open, then how big the last session got.")),
+      h("p", null, inline("A session that ran long gets a warning: keep to one phase per session."))]);
   }
 
   function updateCard() {
@@ -1097,7 +1082,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   function phaseDetails() {
     var details = h("details", { class: "more guide-more" }, h("summary", null, "How a feature runs"),
       h("div", { class: "guide-more-body" },
-        h("p", null, inline("Each feature keeps its plan, progress, findings, tests and wording in plain files under `docs/features/<name>/`, so work stops in one session and resumes in the next. Each phase goes through these steps:")),
+        h("p", null, inline("Each feature keeps its plan, progress, findings, tests and wording in plain files under `docs/features/<name>/`, so work stops in one session and resumes in the next. Each phase goes through these steps, and the feature ends with one final review:")),
         h("ol", { class: "phase-steps" }, PHASE_STEPS.map(function (step) {
           return h("li", null, h("strong", null, step[0]), " ", inline(step[1]));
         }))));
@@ -1276,7 +1261,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var findings = feature.reviews || [];
     if (!findings.length) return null;
     return h("section", { class: "findings review-queue" }, h("h2", null, "Code review findings (" + findings.length + ")"),
-      h("p", { class: "block-lead" }, inline("What `flow:phase-reviewer` found in the code. Claude fixes each one, or puts it off to `docs/todo.md`, and ticks it in `reviews.md`.")),
+      h("p", { class: "block-lead" }, inline("What the review agents found in the code. Claude fixes each one, or puts it off to `docs/todo.md`, and ticks it in `reviews.md`.")),
       h("ul", { class: "todos" }, findings.map(function (finding) {
         return h("li", null, mark(false), h("div", null,
           finding.kind ? h("div", { class: "todo-title" }, inline(finding.kind)) : null,
@@ -1372,7 +1357,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
           decision.by ? h("span", { class: "badge outline" }, decision.by) : null),
         (decision.items || []).length ? h("ul", null, decision.items.map(function (item) { return h("li", null, inline(item)); })) : null));
   }
-
 
   function decisionsSection(feature) {
     var decisions = (feature.decisions || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
@@ -1837,8 +1821,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     var withTests = (data || []).filter(function (entry) { return allTests(entry.plan).length; });
     if (!withTests.length) {
       return [pageHead("Manual tests", null), emptyView("No manual tests yet", [
-        "Claude writes them at a phase's **Tested by hand** step, into `docs/features/<name>/manual-tests.json`.",
-        "Run `/flow:feature` to reach that step; the tests show up here for you to tick off."])];
+        "Claude writes them while it builds a phase, into `docs/features/<name>/manual-tests.json`.",
+        "Run `/flow:feature` to build one; the tests show up here for you to tick off."])];
     }
     return [
       pageHead("Manual tests", "Do each test as written, then mark it complete. Completed tests fold away with their date."),
@@ -2114,116 +2098,6 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     }));
   }
 
-  // ---------------------------------------------------------------- Usage
-
-  function sumTokens(tokens) {
-    if (typeof tokens === "number") return tokens;
-    if (!tokens || typeof tokens !== "object") return 0;
-    return Object.keys(tokens).reduce(function (total, key) { return total + (Number(tokens[key]) || 0); }, 0);
-  }
-
-  function simpleTable(headers, rows, numeric) {
-    return h("div", { class: "card table-card" }, h("div", { class: "table-wrap" }, h("table", null,
-      h("thead", null, h("tr", null, headers.map(function (header, index) { return h("th", { class: numeric && numeric[index] ? "num" : null, scope: "col" }, header); }))),
-      h("tbody", null, rows.map(function (row) {
-        return h("tr", null, row.map(function (cell, index) { return h("td", { class: numeric && numeric[index] ? "num" : null }, cell); }));
-      })))));
-  }
-
-  function humanise(key) {
-    return String(key).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); });
-  }
-
-  function objectsTable(items) {
-    var keys = [];
-    items.forEach(function (item) { Object.keys(item || {}).forEach(function (key) { if (keys.indexOf(key) < 0) keys.push(key); }); });
-    var numeric = keys.map(function (key) { return items.every(function (item) { return typeof item[key] === "number" || item[key] === undefined; }); });
-    return simpleTable(keys.map(humanise), items.map(function (item) {
-      return keys.map(function (key) {
-        var value = item[key];
-        return typeof value === "object" && value !== null ? JSON.stringify(value) : formatNumber(value);
-      });
-    }), numeric);
-  }
-
-  var VERSION_METRICS = [
-    ["first", "First used", false],
-    ["sessions", "Sessions", true],
-    ["medianRequests", "Median requests", true],
-    ["maxRequests", "Most requests", true],
-    ["peakContext", "Largest context", true],
-    ["tokensPerRequest", "Tokens per request", true],
-    ["compactions", "Compactions", true]
-  ];
-
-  function versionsComparison(versions) {
-    var headers = ["Metric"].concat(versions.map(function (version) { return version.version || "(none)"; }));
-    var numeric = headers.map(function (_, index) { return index > 0; });
-    var known = VERSION_METRICS.filter(function (metric) { return versions.some(function (version) { return metric[0] in version; }); });
-    var rows = known.map(function (metric) {
-      return [h("strong", null, metric[1])].concat(versions.map(function (version) {
-        return metric[2] ? formatNumber(version[metric[0]]) : String(version[metric[0]] || "");
-      }));
-    });
-    return simpleTable(headers, rows, numeric);
-  }
-
-  function longTable(long) {
-    if (long.length && typeof long[0] === "object" && ("tokens" in long[0] || "end" in long[0])) {
-      return simpleTable(["Ended", "Branch", "Phase", "Requests", "Largest context", "Compactions", "Tokens"],
-        long.map(function (entry) {
-          var compactions = Array.isArray(entry.compactions) ? entry.compactions.length : (entry.compactions || 0);
-          return [String(entry.end || "").slice(0, 10), entry.branch || "", entry.phase || "", formatNumber(entry.requests),
-            formatNumber(entry.peakContext || 0), String(compactions), formatNumber(sumTokens(entry.tokens))];
-        }), [false, false, false, true, true, true, true]);
-    }
-    return objectsTable(long);
-  }
-
-  function filesTable(files) {
-    var rows = files.map(function (item) {
-      var path = Array.isArray(item) ? item[0] : (item.path || item.file || "");
-      var read = Array.isArray(item) ? item[1] : item;
-      var readAgain = typeof read.readAgain === "number" ? read.readAgain : (read.reads || 0) - (read.sessions || 0);
-      return [h("code", null, path), formatNumber(read.sessions || 0), formatNumber(read.reads || 0), formatNumber(readAgain), formatNumber(read.chars || 0)];
-    });
-    return simpleTable(["File", "Sessions", "Reads", "Read again", "Characters"], rows, [false, true, true, true, true]);
-  }
-
-  function figure(label, value, hint, hero) {
-    return h("div", { class: "card figure" + (hero ? " hero" : "") }, h("span", { class: "label" }, label), h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
-  }
-
-  function renderUsage(data) {
-    if (!data || !data.sessions) {
-      return [pageHead("Usage", null), emptyView("No sessions logged yet", [
-        "The SessionEnd hook logs every session's size to `docs/ai-usage/sessions/`. Finish a session in Claude Code and it shows here.",
-        "Then run `/flow:ai-tune` to turn the numbers into proposals."])];
-    }
-    var versions = data.versions || [];
-    var long = data.long || [];
-    var files = data.files || [];
-    var images = data.images || {};
-    var unused = data.unused || [];
-    var share = typeof data.longShare === "number" ? data.longShare : 0;
-    return [
-      pageHead("Usage", "What sessions here cost, from `docs/ai-usage/sessions/`. Run `/flow:ai-tune` to turn this into proposals."),
-      h("div", { class: "figures" },
-        figure("Long sessions' share of all tokens", share + "%", "Sessions past the request limit or with a compaction. Keep to one phase per session.", true),
-        figure("Sessions logged", formatNumber(data.sessions), (data.first || "") + (data.last ? " to " + data.last : "")),
-        figure("Long sessions", String(long.length), long.length ? "Listed below" : "None so far"),
-        figure("Images read", formatNumber(images.count || 0), "in " + plural(images.sessions || 0, "session", "sessions")),
-        figure("Reads outside the repo", formatNumber(data.outsideRepo || 0), null)),
-      block("Framework versions, side by side", "Each version is a hash of the plugin and this repo's Claude files. Compare per request, not per session.",
-        versions.length ? versionsComparison(versions) : h("p", { class: "notes" }, "No versions yet.")),
-      block("Long sessions", null, long.length ? longTable(long) : h("p", { class: "notes" }, "None.")),
-      block("Files read, largest first", null, files.length ? filesTable(files) : h("p", { class: "notes" }, "No file reads logged.")),
-      block("Where to look rows no session read lately", "Rows of CLAUDE.md's **Where to look** table that recent sessions never opened. Candidates to trim.",
-        unused.length ? h("div", { class: "card" }, h("ul", { class: "note-list" }, unused.map(function (cell) { return h("li", null, inline(cell)); })))
-          : h("p", { class: "notes" }, "Every row was read recently."))
-    ];
-  }
-
   // ---------------------------------------------------------------- Repo tabs
 
   function renderRepoTab(data, tabId) {
@@ -2251,8 +2125,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     tests: { path: "/api/tests", render: renderTests },
     todo: { load: loadTodo, render: renderTodo },
     changes: { path: "/api/changes", render: renderChanges },
-    "not-started": { path: "/api/backlog", render: renderNotStarted },
-    usage: { path: "/api/usage", render: renderUsage }
+    "not-started": { path: "/api/backlog", render: renderNotStarted }
   };
   var MAIL_TABS = ["features", "todo", "changes", "not-started"];
   var COUNTED = { todo: "/api/todo", changes: "/api/changes", "not-started": "/api/backlog" };
@@ -2297,6 +2170,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
   }
 
   function paintTab(data) {
+    touched = false;
+    pendingPaint = false;
     mainEl.className = "";
     clear(mainEl);
     add(mainEl, tabSpec(findTab(currentTab)).render(data, currentSub));
@@ -2358,6 +2233,93 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     Promise.all([features, loadCounted(), loadButtons()]).then(function () { drawTabs(); route(); });
   }
 
+  // ---------------------------------------------------------------- Following the files
+
+  // Every few seconds the page asks for /api/stamp, which changes when anything the board reads may have. When it
+  // does, the page reads again what it shows and draws it again only if it differs, so an edit Claude makes shows
+  // without pressing Refresh. While the owner is typing an answer or a button is running, the new view waits.
+  var STAMP_EVERY = 3000;
+  var lastStamp = null;
+  var following = false;
+  var pendingPaint = false;
+  var touched = false;
+
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+  function ownerIsBusy() {
+    if (touched) return true;
+    var active = document.activeElement;
+    if (active && mainEl.contains(active) && /^(TEXTAREA|INPUT|SELECT)$/.test(active.tagName) && active.type !== "checkbox") return true;
+    return Boolean(mainEl.querySelector("button[disabled]"));
+  }
+
+  function repaintCurrent() {
+    pendingPaint = false;
+    drawTabs();
+    if (!currentTab || cache[currentTab] === undefined) { route(); return; }
+    if (MAIL_TABS.indexOf(currentTab) >= 0) { paintMail(false); return; }
+    var top = window.scrollY;
+    paintTab(cache[currentTab]);
+    window.scrollTo(0, top);
+  }
+
+  // Reads again what the rail and the open tab show; answers whether any of it changed.
+  function readAgain() {
+    var changed = false;
+    function keep(key, data) {
+      if (!same(cache[key], data)) { cache[key] = data; changed = true; }
+    }
+    var reads = [
+      api("/api/meta").then(function (data) {
+        if (!data.tabs || !data.tabs.length) data.tabs = [{ id: "features", title: "Features", kind: "builtin" }];
+        if (!same(meta, data)) { meta = data; drawMeta(); changed = true; }
+      }),
+      loadFeatures().then(function (data) { keep("features", data); }),
+      Promise.all(Object.keys(COUNTED).map(function (tabId) {
+        return api(COUNTED[tabId]).then(function (data) { keep(tabId, data); });
+      })),
+      api("/api/actions").then(function (data) {
+        if (!same(actionsAnswer, data)) { changed = true; return loadButtons(); }
+      })
+    ];
+    var oldReview = cache.review;
+    var tab = currentTab && findTab(currentTab);
+    if (tab && tab.id !== "features" && !COUNTED[tab.id] && cache[tab.id] !== undefined) {
+      var spec = tabSpec(tab);
+      reads.push((spec.load ? spec.load() : api(spec.path)).then(function (data) { keep(tab.id, data); }));
+    }
+    return Promise.all(reads).then(function () {
+      return changed || !same(oldReview, cache.review);
+    });
+  }
+
+  function follow() {
+    if (following || document.visibilityState === "hidden") return;
+    following = true;
+    api("/api/stamp").then(function (data) {
+      var fresh = lastStamp !== null && data.stamp !== lastStamp;
+      lastStamp = data.stamp;
+      if (fresh) {
+        return readAgain().then(function (changed) {
+          if (changed) pendingPaint = true;
+        });
+      }
+    }).catch(function () { /* the server is away; the next ask tries again */ }).then(function () {
+      following = false;
+      if (pendingPaint && !ownerIsBusy()) repaintCurrent();
+    });
+  }
+
+  function startFollowing() {
+    // Typing or picking in the open tab holds the new view back until the tab is drawn again.
+    mainEl.addEventListener("input", function (event) {
+      if (event.target.type !== "checkbox") touched = true;
+    });
+    setInterval(follow, STAMP_EVERY);
+    document.addEventListener("visibilitychange", follow);
+    follow();
+  }
+
   function drawMeta() {
     document.getElementById("repo-name").textContent = meta.repo || "this repo";
     var where = document.getElementById("where");
@@ -2406,6 +2368,7 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     }).then(function () {
       window.addEventListener("hashchange", route);
       route();
+      startFollowing();
     }, function (error) {
       clear(mainEl);
       mainEl.appendChild(errorView(error.message, function () { location.reload(); }));

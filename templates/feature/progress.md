@@ -6,6 +6,4 @@
 
 ## Log
 
-Earlier phases' logs are in [history.md](history.md).
-
 - <date>: <one line per session.>

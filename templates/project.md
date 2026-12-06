@@ -1,6 +1,6 @@
 # <Project> for the flow plugin
 
-What `/flow:feature`, `flow:code-scout` and `flow:phase-reviewer` need to know about this repo, beyond the
+What `/flow:feature` and its agents need to know about this repo, beyond the
 generic steps.
 
 ## Commands
@@ -17,7 +17,9 @@ Commands for the owner to type run in `<shell>` from the repo root.
 ## Risks
 
 A change reaches `<the entry points: routes, screens, jobs, commands>` and `<the stored data>`. Check these as
-well as the generic list; a small change that touches one gets `flow:phase-reviewer` too.
+well as the generic list; a small change that touches one gets `flow:phase-reviewer` too. A feature branch that
+touches one gets more checks at its final review: `flow:release-check` for stored data, settings and deploy
+order, and `/security-review` for sign-in, permissions, payments, secrets and outside input.
 
 - **<Area>:** what going wrong looks like, and when.
 

@@ -19,35 +19,32 @@ Read a doc when its row applies, and only the part you need.
 
 - Features go through `/flow:feature`, so every session follows the same steps.
 - When a session opens without a task, say where the branch's feature stands and what its next step is.
-- Run the `flow:code-scout` and `flow:phase-reviewer` agents at the steps that name them, without being asked
-  each time. After a small change to anything `.claude/flow/project.md` lists under **Risks**, run
-  `flow:phase-reviewer` too.
+- Run the `flow:code-scout`, `flow:phase-reviewer` and `flow:release-check` agents at the steps that name them,
+  without being asked each time. After a small change to anything `.claude/flow/project.md` lists under
+  **Risks**, run `flow:phase-reviewer` too. Don't also run `/code-review` on changes it already reviewed, unless
+  the owner asks.
+- **Check at the gates, not along the way.** While building, run only the tests the change touches. The full
+  suites and the review come once, before a commit.
 - **Keep the context small.** Search before opening a file, read only the lines you need, and don't read a
   file again unless it has changed. Build and test with the quiet commands in `.claude/flow/project.md`,
   which print only the failures and the totals.
 
 ## Our words
 
-Write everything for the owner in the owner's words: replies, plans, decisions, findings, questions, tests and
-pull requests. Long is fine when it's needed; words the owner doesn't share are not.
-
-- Use the word list in `.claude/flow/words.md`, printed when a session starts, and never a word from its
-  **Not** column.
-- Don't make up labels or nicknames. An id can follow a description, never replace it.
-- A class, file or field name is not a word for the owner. Say what the thing does.
-- Explain a term you can't avoid, in everyday words, the first time in each reply or doc.
-- Say it straight: yes or no, done or not done, and what you didn't check.
-
-The full guide, with examples, is the flow plugin's `skills/feature/writing.md`.
+Write everything for the owner in their words: replies, plans, decisions, findings, questions, tests and pull
+requests. Use `.claude/flow/words.md`, printed when a session starts, and never a word from its **Not** column.
+No made-up labels, and no class, file or field name in place of saying what the thing does. Say it straight:
+yes or no, done or not, and what you didn't check. Examples are in the flow plugin's `skills/feature/writing.md`.
 
 ## Git
 
 - Work on a branch, `feat/<short-name>`, from the default branch. Never commit to it directly.
-- Commit only when the owner says yes. Then push and open a pull request; the owner merges. Never force-push.
+- Commit only when the owner says yes. Then push, and open the pull request as a draft; it is marked ready once
+  the feature's final review passes, and the owner merges. Never force-push.
 - No commit or pull request credits Claude: no `Co-Authored-By` trailer, no "Generated with" line.
 - Look at `git status` before committing, and stage files by name. Leave out changes the work didn't make.
-- Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`, `docs/ai-usage/`,
-  `.claude/flow/suggestions.md`, `.claude/flow/framework-paths`. If one is staged, stop and say so.
+- Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`,
+  `.claude/flow/suggestions.md`. If one is staged, stop and say so.
 - Commit only what the project needs from flow: `docs/features/`, `.claude/settings.json`,
   `.claude/flow/project.md`, `.claude/flow/words.md` and `.claude/flow/board/`.
 
@@ -80,7 +77,7 @@ item is done, tick it.
 
 Every feature large enough to span sessions gets a folder, `docs/features/<feature-name>/`, laid out as
 `/flow:feature` describes: `README.md` (the plan and its phases), `progress.md` (the entry point),
-`history.md`, `reviews.md`, `decisions.md`, `references/`, `manual-tests.json` and `wording-review.json`.
+`reviews.md`, `decisions.md` and `manual-tests.json`, and `questions.json` and `wording-review.json` when needed.
 
 - Before working on a feature, read its `progress.md`, then only what the next step needs.
 - Update `progress.md` at the end of every session that moves the feature, and add to `decisions.md`
