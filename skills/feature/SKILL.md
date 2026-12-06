@@ -10,8 +10,21 @@ work can stop and resume across sessions without losing its place. The folder an
 [formats.md](formats.md); skeletons are in `${CLAUDE_PLUGIN_ROOT}/templates/feature/`.
 
 Read `.claude/flow/project.md` once at the start. Its **Commands**, **Risks** and **Extra steps** add to the
-steps below wherever they apply, and win where they disagree with this skill or formats.md. If it is missing,
-ask the owner how to build and test, and suggest `/flow:init`.
+steps below wherever they apply, and win where they disagree with this skill or formats.md. Its **Settings**
+choose between the ways below. The session-start status prints those changed from their defaults; a
+setting the table leaves out has its default. If project.md is missing, ask the owner how to build and test,
+and suggest `/flow:init`.
+
+| Setting | Default | Changes |
+|---|---|---|
+| `code-scout model`, `phase-reviewer model`, `release-check model` | `sonnet`, `sonnet`, `main` | The model each agent is started with ([Agents](#agents)) |
+| `code-scout on small phases` | `skip` | Whether a small phase gets its own scout run (step 4) |
+| `Questions on the board` | `all` | Which questions go in `questions.json` (Rules) |
+| `Wording review` | `on` | `off`: no `wording-review.json` entries, and no wording asked about or checked |
+| `Low token mode` | `off` | `on`: every agent runs on Sonnet, and suggest `/model sonnet` if the session runs on another model |
+
+When the owner wants one changed, change its row in project.md's `## Settings` table (add the section, or the
+row, if it is missing), or point them to the board's Settings tab.
 
 ## Rules
 
@@ -21,9 +34,12 @@ ask the owner how to build and test, and suggest `/flow:init`.
   touches. The full suites and the code review come once, before the commit (step 6). Manual tests, questions
   and wording are settled by the final review (step 8). None of them stops the next phase.
 - **Write in the owner's words**, by [writing.md](writing.md).
-- **A question for the owner goes in chat** with its options and a recommendation. Once it's settled, record it
-  in `decisions.md` with its reason. Put it in `questions.json` as well only when the owner will answer it
-  later, on the board ([formats.md](formats.md#questionsjson)).
+- **Every question for the owner goes in `questions.json` when you ask it**, as well as in chat, with its
+  options and a recommendation ([formats.md](formats.md#questionsjson)), so none is lost in the chat. This
+  covers the plan's questions, a design's, and any choice you stop to ask about. When the owner answers in
+  chat, write the answer with `via: "chat"`, record it in `decisions.md` with its reason, and set
+  `recordedOn`, in the same turn. With **Questions on the board** set to `later only`, only a question the owner
+  will answer later goes in `questions.json`; one answered in chat goes straight to `decisions.md`.
 - Keep each fact in one home: how-to steps in the repo's own docs (linked from the README), reasons in
   `decisions.md`, and one line per session in `progress.md`'s log.
 - **Tick a step the moment it is done**, and keep **Next step** current, in the formats in
@@ -75,7 +91,7 @@ Name the design's parts in the owner's words. A part that needs a new name gets 
 a row in `.claude/flow/words.md`.
 
 Link it from its epic in `docs/backlog.md`. Then summarise the plan in chat and ask the decisions the owner has
-to make, each with a recommendation.
+to make, each with a recommendation, and each in `questions.json` (Rules).
 
 ## 3. Settle the plan with the owner
 
@@ -95,9 +111,20 @@ Before calling the plan ready, add a **Built to last** section:
 
 ## 4. Design the phase
 
-Run the `flow:code-scout` agent with the phase's goal, unless the phase changes no code, and design around what
-it finds. Then set out the design in chat: data and its shape, classes and their roles, tests, data changes,
-docs, branch name, and what existing behaviour it affects. Wait for a yes.
+Find what the phase should reuse and what it could reach, then design around it:
+
+- **A phase that changes no code** needs no search.
+- **A small phase**, one that changes a few files the README or an earlier phase already names and touches
+  nothing in project.md's **Risks**: with `code-scout on small phases` at `skip`, search yourself instead of
+  starting an agent. Grep for the callers and tests of what changes, read only the lines they point to, and say
+  in the design that the scout was skipped and why.
+- **Any other phase:** run `flow:code-scout` with a brief that saves it reading what is already known: the
+  phase's goal; the files and line ranges to start from, from the README, the last phase and what you have
+  read this session; the files the session has already read, which it shouldn't read again; and the questions
+  it should answer. Not "find everything about X".
+
+Then set out the design in chat: data and its shape, classes and their roles, tests, data changes, docs, branch
+name, and what existing behaviour it affects. Wait for a yes.
 
 ## 5. Build the phase
 
@@ -109,7 +136,8 @@ Build without stopping for checks:
 - Follow project.md's **Extra steps** for anything they cover, such as changes to a database.
 - Write the phase's manual tests as you go (below).
 - When the phase changes wording on a screen the owner has asked to see, add it to `wording-review.json`
-  ([formats.md](formats.md#wording-reviewjson)). Other wording needs no entry.
+  ([formats.md](formats.md#wording-reviewjson)). Other wording needs no entry, and with **Wording review** off,
+  none does.
 - Do not commit.
 
 ### Manual tests
@@ -146,7 +174,8 @@ the test results, what the review found, and anything not verified.
 
 - Ask to commit. Say what the deploy order is if the phase changes stored data.
 - Once committed, push. The first push opens the feature's pull request as a draft; it stays a draft until the
-  final review passes.
+  final review passes. If `gh` isn't on the PATH, find it with
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-gh.sh"` before saying it is missing.
 - Tick **Shipped**, and update `progress.md`: what was done, and the next step.
 - Add anything deferred to `docs/todo.md`, and update any docs the phase changes.
 - Tick the phase itself once all five of its steps are ticked, which may be after later phases ship.
@@ -172,13 +201,19 @@ reviewed before its commit; this looks at the branch as a whole, for production.
    Commit the fixes with the owner's yes.
 3. Check that:
    - `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-status.sh" < /dev/null` says **Open: nothing**: no review
-     finding unticked, every manual test complete, every question answered and recorded, every piece of wording
-     answered and applied.
+     finding unticked, every manual test complete, every question answered and recorded, and, with **Wording
+     review** on, every piece of wording answered and applied.
    - **Tested by hand** is ticked on every phase, and so is every phase.
    - The full suites pass on the branch as it will merge.
 
 Then, with the owner's yes, mark the pull request ready, and tell them it is theirs to merge. Report which agents
 ran, what they found, and what was put off.
+
+## Agents
+
+Start each agent with the model its setting gives it, as the Agent tool's `model`: `sonnet`, `opus` or `haiku`
+as named, and `main` as the model this session runs on. With **Low token mode** on, start every one on
+`sonnet`. Each reads only what its brief points it to, so give it the files, not the whole task.
 
 ## Small changes
 

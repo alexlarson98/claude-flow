@@ -163,6 +163,15 @@ class SessionStatusTests(unittest.TestCase):
 
         self.assertEqual(run.stdout, "")
 
+    def test_prints_the_settings_changed_from_their_defaults(self):
+        self.write_repo_file(".claude/flow/project.md", "# Project\n\n## Settings\n\n| Setting | Value |\n|---|---|\n"
+                                                        "| Wording review | off |\n| code-scout model | sonnet |\n")
+
+        run = self.run_session_status()
+
+        self.assertEqual(run.stdout, "Settings changed from their defaults, in .claude/flow/project.md: "
+                                     "Wording review: off.\n")
+
     def test_prints_the_branch_feature(self):
         subprocess.run(["git", "checkout", "-q", "-b", "fix/thing"], cwd=self.repo, check=True)
         self.write_repo_file("docs/features/thing/progress.md", "**Current phase:** 2\nNext: build it\n")

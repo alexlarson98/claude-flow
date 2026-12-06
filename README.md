@@ -15,13 +15,14 @@ before a commit and at the feature's final review, so nothing stops the work whi
 | `/flow:feature` | Plans a feature with you, then builds it one phase per session | When you start or resume a feature |
 | `/flow:board` | Opens the project board in the browser: every skill, agent and hook, and where each feature stands | When you ask |
 | `/flow:suggest` | Notes a change you want in the plugin itself in `.claude/flow/suggestions.md`, and sends the notes to the plugin's repo as GitHub issues | When you ask, or when the session start says notes are waiting |
+| `/flow:update` | Updates the plugin to its newest version and says what changed | When you ask |
 | `flow:code-scout` | Finds the code a change should reuse and everything it could reach. Read-only | Before each phase that changes code is designed |
 | `flow:phase-reviewer` | Looks for breaking changes, missing tests and code in the wrong shape. Read-only | Before a phase that changed code that runs is committed, and after a small change to a risk |
 | `flow:release-check` | Looks at the whole branch for production: deploy order, stored data, settings, rolling back. Read-only | At a feature's final review, when the branch changes stored data, settings or parts deployed at different times |
 
 No agent can start another agent, and each reports in under 500 words, so what comes back into a session stays
 small however large the repo.
-| SessionStart hook | Prints the branch's feature, its next step and what is open; reports the last session's size; suggests `/flow:init` if the repo isn't set up | Every session start |
+| SessionStart hook | Prints the branch's feature, its next step and what is open, and settings changed from their defaults; reports the last session's size; suggests `/flow:init` if the repo isn't set up | Every session start |
 
 The hook needs `bash` and `python` (or `python3`) on the PATH. On Windows, `bash` is Git Bash.
 
@@ -51,6 +52,8 @@ minutes of a session's first message, installs a new version and says "Plugin up
 it at once, or the next session does. Every repo on the plugin then runs the same version.
 
 ## Update the plugin
+
+Run `/flow:update`, or by hand:
 
 1. `claude plugin marketplace update claude-flow`
 2. `claude plugin update flow@claude-flow --scope project`
@@ -140,8 +143,8 @@ Nothing is built, migrated or committed without your yes, and a yes to the plan 
 | `reviews.md` | `flow:phase-reviewer`'s findings, as checkboxes |
 | `decisions.md` | Dated decisions, newest first, each with its reason |
 | `manual-tests.json` | The manual tests |
-| `wording-review.json` | Only for screens you asked to see the wording of: that wording, waiting on you |
-| `questions.json` | Only for questions you'll answer later on the board, and your answers. A question answered in chat goes straight to `decisions.md` |
+| `wording-review.json` | Only for screens you asked to see the wording of, while wording review is on: that wording, waiting on you |
+| `questions.json` | Every question Claude asks you, and your answers, whether given on the board or in chat |
 
 The session start says what is open. Unticked review findings block a commit. Manual tests not complete, and
 questions and wording not settled, block only the final review.
@@ -159,6 +162,7 @@ What only fits this repo. The skill and both agents read it.
 | **Risks** | What a change can reach (routes, screens, jobs, stored data), and each area where going wrong is costly. The agents check these; a small change touching one gets a review |
 | **Buttons** | Where the manual tests' buttons come from, how to start them, and where a new one goes |
 | **Extra steps** | Anything the generic steps don't cover: how database changes are applied, where how-to docs live |
+| **Settings** | Choices about how flow works here (below) |
 
 ```markdown
 ## Commands
@@ -178,6 +182,24 @@ What only fits this repo. The skill and both agents read it.
 - **Migrations:** generate, check the order of the steps against existing data, then run `/migrate`.
 ```
 
+## Settings
+
+Under `## Settings` in `.claude/flow/project.md`, or on the board's Settings tab, which writes the same table. A
+setting left out has its default. The session start prints those changed from their defaults.
+
+| Setting | Default | Does |
+|---|---|---|
+| code-scout model | `sonnet` | The model `flow:code-scout` runs on: `sonnet`, `opus`, `haiku`, or `main` for the session's own |
+| phase-reviewer model | `sonnet` | The same, for `flow:phase-reviewer` |
+| release-check model | `main` | The same, for `flow:release-check`, which runs once per feature |
+| code-scout on small phases | `skip` | `skip`: a small phase that touches no risk gets no scout run, and Claude searches the code itself. `run`: every phase that changes code gets one |
+| Questions on the board | `all` | `all`: every question Claude asks goes in `questions.json`, so it shows on the board. `later only`: only those you'll answer there |
+| Wording review | `on` | `off`: Claude puts no wording up for review, and nothing about wording is listed as open |
+| Low token mode | `off` | `on`: every agent runs on Sonnet, and Claude suggests `/model sonnet` for the session |
+
+Low token mode is switched by hand. A plugin can't see how much of the usage limit is used (only the status line
+is told), and can't change the session's model, so it can't switch at a mark such as 50% on its own.
+
 ## Session size
 
 Each session start prints the last session's size: its requests, peak context and compactions, read from
@@ -196,6 +218,7 @@ the browser. It runs until the session ends.
 | To do | Each feature's open steps, findings and what waits on you, then the unticked items of `docs/todo.md` under their headings | Always |
 | Changes | The branch, its uncommitted files grouped by top folder, and its commits since it left the default branch | Always |
 | Not started | The epics in `docs/backlog.md`'s **Order** table that have no feature folder yet | Always |
+| Settings | Each setting from project.md, with a list to change it | Always |
 | Tests | The manual tests, each with its buttons and a Complete toggle that sets `completedOn` | `board.json` |
 
 A repo builds on it in `.claude/flow/board/`, never by changing the plugin:

@@ -34,3 +34,17 @@ none>`. Start them with `<start command>`; the board lists them from `.claude/fl
 
 - **<Step>:** what to do, and when. For example: how a database change is applied, where manual tests are
   run, where how-to docs live.
+
+## Settings
+
+Change one here or on the board's Settings tab. A setting left out has its default; these are the defaults.
+
+| Setting | Value |
+|---|---|
+| code-scout model | sonnet |
+| phase-reviewer model | sonnet |
+| release-check model | main |
+| code-scout on small phases | skip |
+| Questions on the board | all |
+| Wording review | on |
+| Low token mode | off |

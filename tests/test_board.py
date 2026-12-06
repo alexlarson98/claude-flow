@@ -208,11 +208,11 @@ class BoardTests(unittest.TestCase):
         self.assertRegex(meta["pluginVersion"], r"^\d+\.\d+\.\d+$")
         self.assertEqual([(tab["id"], tab["kind"]) for tab in meta["tabs"]], [
             ("guide", "builtin"), ("features", "builtin"), ("todo", "builtin"),
-            ("changes", "builtin"), ("not-started", "builtin"), ("tests", "builtin"),
+            ("changes", "builtin"), ("not-started", "builtin"), ("settings", "builtin"), ("tests", "builtin"),
             ("deploy", "repo"), ("notes", "repo")])
-        self.assertEqual([tab["title"] for tab in meta["tabs"][2:5]], ["To do", "Changes", "Not started"])
-        self.assertEqual(meta["tabs"][6]["title"], "Deploy & run")
-        self.assertEqual(meta["tabs"][7]["title"], "Release notes")
+        self.assertEqual([tab["title"] for tab in meta["tabs"][2:6]], ["To do", "Changes", "Not started", "Settings"])
+        self.assertEqual(meta["tabs"][7]["title"], "Deploy & run")
+        self.assertEqual(meta["tabs"][8]["title"], "Release notes")
 
     def test_todo_changes_and_backlog_answer_with_the_token_only(self):
         for path in ("/api/todo", "/api/changes", "/api/backlog"):
@@ -551,6 +551,76 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(status, 404)
 
 
+class BoardSettingsTests(unittest.TestCase):
+    """The Settings tab, and wording review turned off, against a repo of their own."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = make_repo()
+        cls.server = board.BoardServer(cls.root)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def setUp(self):
+        write(self.root, ".claude/flow/project.md", "# Project\r\n\r\nCommands here.\r\n", newline="")
+
+    request = BoardTests.request
+
+    def project_text(self):
+        with open(os.path.join(self.root, ".claude", "flow", "project.md"), "rb") as f:
+            return f.read().decode("utf-8")
+
+    def test_every_setting_has_its_default_when_project_md_has_none(self):
+        status, answer = self.request("GET", "/api/settings")
+
+        self.assertEqual(status, 200)
+        self.assertTrue(answer["project"])
+        by_id = {setting["id"]: setting for setting in answer["settings"]}
+        self.assertEqual(by_id["wording"]["value"], "on")
+        self.assertEqual(by_id["scout-model"]["value"], "sonnet")
+        self.assertEqual(by_id["release-model"]["options"], ["sonnet", "opus", "haiku", "main"])
+
+    def test_a_change_writes_the_settings_table_in_the_files_own_line_endings(self):
+        self.assertEqual(self.request("POST", "/api/settings", {"id": "wording", "value": "off"})[0], 200)
+        self.assertEqual(self.request("POST", "/api/settings", {"id": "questions", "value": "later only"})[0], 200)
+        status, answer = self.request("POST", "/api/settings", {"id": "wording", "value": "on"})
+
+        by_id = {setting["id"]: setting["value"] for setting in answer["settings"]}
+        self.assertEqual((by_id["wording"], by_id["questions"]), ("on", "later only"))
+        text = self.project_text()
+        self.assertIn("Commands here.\r\n\r\n## Settings\r\n", text)
+        self.assertIn("| Setting | Value |\r\n|---|---|\r\n| Wording review | on |\r\n"
+                      "| Questions on the board | later only |\r\n", text)
+        self.assertNotIn("\r\r", text)
+        self.assertEqual(text.count("Wording review"), 1)
+
+    def test_a_setting_or_value_it_cannot_take_is_refused(self):
+        self.assertEqual(self.request("POST", "/api/settings", {"id": "nope", "value": "on"})[1]["error"],
+                         "unknown-setting")
+        self.assertEqual(self.request("POST", "/api/settings", {"id": "wording", "value": "maybe"})[1]["error"],
+                         "bad-value")
+        self.assertNotIn("Settings", self.project_text())
+
+    def test_wording_review_off_leaves_wording_out(self):
+        features = self.request("GET", "/api/features")[1]
+        leagues = [feature for feature in features if feature["name"] == "leagues"][0]
+        self.assertGreater(leagues["open"]["wording"], 0)
+
+        self.request("POST", "/api/settings", {"id": "wording", "value": "off"})
+
+        features = self.request("GET", "/api/features")[1]
+        leagues = [feature for feature in features if feature["name"] == "leagues"][0]
+        self.assertEqual(leagues["open"]["wording"], 0)
+        self.assertEqual(leagues["open"]["waiting"], leagues["open"]["questions"])
+        self.assertEqual(self.request("GET", "/api/review")[1], [])
+
+
 class FakeButtonServer(BaseHTTPRequestHandler):
     """A repo's button server: lists two buttons, reports the app's state, runs one and refuses the other."""
     received = []
@@ -766,7 +836,7 @@ class MetaWithoutBoardFileTests(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
 
         self.assertEqual(tabs, [("guide", "Guide"), ("features", "Features"), ("todo", "To do"), ("changes", "Changes"),
-                                ("not-started", "Not started")])
+                                ("not-started", "Not started"), ("settings", "Settings")])
 
 
 class TokenInjectionTests(unittest.TestCase):
@@ -934,6 +1004,17 @@ class SessionStatusTests(unittest.TestCase):
                       "wording waiting on the owner: w1; wording answered, not applied yet: w2\n", leagues)
         self.assertIn("\nOpen before the final review: manual-tests.json is not valid JSON; questions.json is not valid JSON; "
                       "wording-review.json is not valid JSON\n", broken)
+
+    def test_wording_left_out_is_not_open(self):
+        folder = tempfile.mkdtemp()
+        try:
+            write(folder, "wording-review.json", as_json(WORDING))
+            self.assertEqual(feature_status.open_counts(folder, wording=False)["wording"], 0)
+            self.assertEqual(feature_status.open_line(folder, wording=False),
+                             "Open: nothing (reviews, manual tests, questions).")
+            self.assertIn("wording waiting on the owner", feature_status.open_line(folder))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
     def test_nothing_open_says_so(self):
         folder = tempfile.mkdtemp()

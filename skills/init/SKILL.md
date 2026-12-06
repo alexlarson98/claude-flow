@@ -32,6 +32,7 @@ Some pieces are optional, and a choice already made counts as done:
 | `actions.json` | It exists, or project.md's **Buttons** says there are none yet |
 | `.gitattributes`'s `scripts/` lines | There are no `scripts/test` or `scripts/build` |
 | A settings value the owner chose to keep | It is set at all |
+| project.md's **Settings** | Always: a setting left out has its default |
 
 - **Every piece is done:** say the repo is already set up, list what was checked, and stop. Write nothing.
 - **Some are:** list what is done, then go through step 1 for what the missing pieces need, and offer only those.
@@ -57,7 +58,7 @@ Set out each file and what it will hold, then wait for a yes.
 | File | From | When it exists |
 |---|---|---|
 | `CLAUDE.md` | `templates/CLAUDE.md` | Add the sections it lacks and the **Where to look** rows it lacks. Keep its own rules; where one clashes with the template, ask |
-| `.claude/flow/project.md` | `templates/project.md`, filled in: the quiet commands, the risks found, the extra steps (how database changes are applied, where manual tests run, where how-to docs live) | Add what is missing |
+| `.claude/flow/project.md` | `templates/project.md`, filled in: the quiet commands, the risks found, the extra steps (how database changes are applied, where manual tests run, where how-to docs live), and the **Settings** at their defaults unless the user wants others | Add what is missing. A missing **Settings** section is optional: every setting then has its default |
 | `docs/system.md` | `templates/system.md`, with the parts and areas found | Leave it, and add a **Where to look** table if it has none |
 | `docs/backlog.md`, `docs/todo.md` | `templates/backlog.md`, `templates/todo.md` | Leave them |
 | `.claude/flow/words.md` | `templates/words.md`, with a row for each word the user has used for a part of the repo that the code or docs name differently | Add the rows it lacks |

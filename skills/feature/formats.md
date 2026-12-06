@@ -13,8 +13,8 @@ The board reads these files, so change their shape only together with the board.
 | `reviews.md` | What the review agents found, as checkboxes |
 | `decisions.md` | Dated decisions, newest first, each with its reason. Reversals are new entries |
 | `manual-tests.json` | The manual tests |
-| `wording-review.json` | Only when the owner asked to see a screen's wording: that wording, waiting on them |
-| `questions.json` | Only for questions the owner will answer later on the board, with their answers |
+| `wording-review.json` | Only when the owner asked to see a screen's wording, and wording review is on: that wording, waiting on them |
+| `questions.json` | Every question asked of the owner, with its answer. With **Questions on the board** at `later only`, only those answered later |
 
 An older feature may also have `history.md` or `references/`. Leave them; new features don't get them.
 
@@ -122,7 +122,8 @@ An input the button asks for (a league, a score, a time) is an input on the butt
 ## wording-review.json
 
 `{ "entries": [ … ] }`. Only for screens the owner has asked to see the wording of; other wording needs no entry.
-It is settled by the final review and never holds up a phase.
+It is settled by the final review and never holds up a phase. With **Wording review** off in project.md's
+**Settings**, there are no entries, and the status and the board leave any old ones out.
 
 1. Claude adds an entry per piece of wording on those screens: the screen, where on it, the text in the code now, and a
    suggestion or notes when it has them.
@@ -147,10 +148,11 @@ Dates are `YYYY-MM-DD`. A note with no choice still needs an answer. Wording ent
 
 ## questions.json
 
-`{ "questions": [ … ] }`. Only for a question the owner will answer later, on the board. A question answered in
-chat goes straight into `decisions.md` and needs no entry here.
+`{ "questions": [ … ] }`. Every question Claude asks the owner, so each shows on the board and none is lost in
+the chat. With **Questions on the board** at `later only` in project.md's **Settings**, only a question the
+owner will answer later, on the board; one answered in chat goes straight into `decisions.md`.
 
-1. Claude adds the question, with its options and a recommendation, and asks it in chat too.
+1. Claude adds the question, with its options and a recommendation, when it asks it in chat.
 2. The owner picks an option or **Other** with their own answer, on a board or in chat, and can leave a note. A
    board saves `via: "board"`; Claude writes an answer given in chat with `via: "chat"`.
 3. Claude records the answer in `decisions.md`, dated and with its reason, and sets `recordedOn`. A recorded
@@ -178,7 +180,8 @@ The status prints what is open, or `Open: nothing`. **Before a commit:**
 
 - tests in `manual-tests.json` with no `completedOn`
 - questions in `questions.json` with no `answer.choice` (waiting on the owner), or answered with no `recordedOn`
-- wording entries with no `answer.choice` (waiting on the owner), or answered with no `appliedOn`
+- wording entries with no `answer.choice` (waiting on the owner), or answered with no `appliedOn`, while
+  **Wording review** is on
 
 ## backlog.md and todo.md
 

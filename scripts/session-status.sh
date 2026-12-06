@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prints where the branch's feature stands, then how big the last session got. Claude Code runs it when a
-# session starts.
+# Prints where the branch's feature stands, settings changed from their defaults, then how big the last session got.
+# Claude Code runs it when a session starts.
 # A repo without docs/features gets no status.
 
 scripts=$(cd "$(dirname "$0")" && pwd)
@@ -28,6 +28,10 @@ elif [ -f "$progress" ]; then
 else
     echo "Branch: $branch"
     echo "No feature folder matches this branch. Features: $(ls docs/features | tr '\n' ' ')"
+fi
+
+if [ -f .claude/flow/project.md ] && [ -n "$python" ]; then
+    "$python" "$scripts/settings.py" .
 fi
 
 waiting=$(grep -c '^- \[ \]' .claude/flow/suggestions.md 2> /dev/null)

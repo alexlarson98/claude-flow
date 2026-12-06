@@ -410,6 +410,12 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
 .test-button .action-row { align-items: flex-end; }
 .button-input { display: grid; gap: 2px; }
 .button-input select, .button-input input { min-height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.settings-list { margin: 0; padding: 0; list-style: none; }
+.settings-list > li { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--line); }
+.settings-list > li > div { min-width: 0; flex: 1; }
+.settings-list p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.settings-list select { min-height: 32px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.settings-list .warn { color: var(--bad); }
 .server-hint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
 .app-state { display: grid; gap: 10px; margin-bottom: 20px; }
 .state-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
@@ -2098,6 +2104,52 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     }));
   }
 
+  // ---------------------------------------------------------------- Settings
+
+  function settingRow(setting) {
+    var label = "setting-" + setting.id;
+    var errorSlot = h("p", { class: "warn", role: "alert" });
+    var select = h("select", { id: label }, setting.options.map(function (option) {
+      return h("option", { value: option, selected: option === setting.value }, option + (option === setting.default ? " (default)" : ""));
+    }));
+    select.addEventListener("change", function () {
+      var wanted = select.value;
+      select.disabled = true;
+      errorSlot.textContent = "";
+      api("/api/settings", { id: setting.id, value: wanted }).then(function (data) {
+        cache.settings = data;
+        toast("Setting saved");
+        announce(setting.name + " is now " + wanted);
+        return loadFeatures().then(function (features) { cache.features = features; drawTabs(); });
+      }).then(function () {
+        if (currentTab === "settings") paintTab(cache.settings);
+        var again = document.getElementById(label);
+        if (again) again.focus();
+      }, function (error) {
+        select.value = setting.value;
+        select.disabled = false;
+        errorSlot.textContent = error.message;
+      });
+    });
+    return h("li", null,
+      h("div", null, h("label", { class: "todo-title", for: label }, setting.name), h("p", null, inline(setting.does)),
+        setting.written ? h("p", { class: "warn" }, inline("project.md says `" + setting.written + "`, which this setting can't take, so it uses `" + setting.value + "`.")) : null,
+        errorSlot),
+      select);
+  }
+
+  function renderSettings(data) {
+    if (!data.project) {
+      return [pageHead("Settings", null), emptyView("No project file yet", [
+        "Settings live in `.claude/flow/project.md`, which `/flow:init` writes.",
+        "Until then every setting has its default."])];
+    }
+    return [
+      pageHead("Settings", "How flow works in this repo. Each is a row under `## Settings` in `.claude/flow/project.md`; a change here saves there, and Claude reads it at the next session's start."),
+      h("ul", { class: "settings-list" }, (data.settings || []).map(settingRow))
+    ];
+  }
+
   // ---------------------------------------------------------------- Repo tabs
 
   function renderRepoTab(data, tabId) {
@@ -2125,7 +2177,8 @@ fieldset.options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-
     tests: { path: "/api/tests", render: renderTests },
     todo: { load: loadTodo, render: renderTodo },
     changes: { path: "/api/changes", render: renderChanges },
-    "not-started": { path: "/api/backlog", render: renderNotStarted }
+    "not-started": { path: "/api/backlog", render: renderNotStarted },
+    settings: { path: "/api/settings", render: renderSettings }
   };
   var MAIL_TABS = ["features", "todo", "changes", "not-started"];
   var COUNTED = { todo: "/api/todo", changes: "/api/changes", "not-started": "/api/backlog" };

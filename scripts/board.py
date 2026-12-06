@@ -31,6 +31,7 @@ from feature_files import (ApiError, answer_question, answer_wording, backlog_ep
                            progress_field, read_json, readme_description, readme_title, todo_sections,
                            waiting_questions, wording_answer)
 from feature_status import open_counts
+from settings import change_setting, settings_list, wording_on
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD_FOLDER = os.path.join(PLUGIN_ROOT, "board")
@@ -49,14 +50,15 @@ GIT_TIMEOUT = 10
 LATEST_COMMITS = 12
 BRANCH_COMMITS = 100
 
-BUILTIN_TABS = {"guide": "Guide", "features": "Features", "todo": "To do", "changes": "Changes", "not-started": "Not started"}
+BUILTIN_TABS = {"guide": "Guide", "features": "Features", "todo": "To do", "changes": "Changes", "not-started": "Not started",
+                "settings": "Settings"}
 OPTIONAL_TABS = {"tests": "Manual tests"}
 # Ids no tab of a repo may take: `review` was a built-in tab until 0.6.1, and the page sends its links to Features;
 # `usage` was an optional tab until 0.9.0.
 RETIRED_TAB_IDS = {"review", "usage"}
 HOOK_SCRIPTS = {
-    "session-status.sh": "Prints the branch's feature, its next step and what is open, then how big the last "
-                         "session got.",
+    "session-status.sh": "Prints the branch's feature, its next step and what is open, settings changed from their "
+                         "defaults, then how big the last session got.",
 }
 STATIC_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -269,7 +271,7 @@ def feature_summary(root, name, branch=None):
         "currentPhase": progress_field(progress, "Current phase"),
         "nextStep": progress_field(progress, "Next step"),
         "phases": phases,
-        "open": open_counts(folder),
+        "open": open_counts(folder, wording_on(root)),
         "reviews": open_findings(read_optional_text(os.path.join(folder, "reviews.md")) or ""),
         "tests": feature_tests(folder),
         "questions": feature_questions(folder),
@@ -316,11 +318,21 @@ def post_question_answer(root, body):
     return answer_question(path, body.get("id"), body.get("choice"), body.get("text"), body.get("note"))
 
 
+def settings(root):
+    return {"settings": settings_list(root), "project": os.path.isfile(os.path.join(root, PROJECT_FILE))}
+
+
+def post_setting(root, body):
+    return {"settings": change_setting(root, body.get("id"), body.get("value")), "project": True}
+
+
 def tests_list(root):
     return [{"feature": name, "plan": plan} for name, plan in feature_files(root, "manual-tests.json")]
 
 
 def review_list(root):
+    if not wording_on(root):
+        return []
     return [{"feature": name, "entries": review.get("entries", [])}
             for name, review in feature_files(root, "wording-review.json")]
 
@@ -646,11 +658,13 @@ GET_ROUTES = {
     "/api/changes": changes,
     "/api/backlog": backlog,
     "/api/stamp": stamp,
+    "/api/settings": settings,
 }
 POST_ROUTES = {
     "/api/tests/complete": post_test_complete,
     "/api/review/answer": post_review_answer,
     "/api/questions/answer": post_question_answer,
+    "/api/settings": post_setting,
 }
 
 
