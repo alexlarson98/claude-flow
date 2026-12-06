@@ -33,10 +33,29 @@ class PluginTests(unittest.TestCase):
         for text in texts:
             named.update(re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]*[\w-])", text))
 
-        self.assertIn("scripts/log_sessions.py", named)
+        self.assertIn("scripts/session-status.sh", named)
         for relative in named:
             with self.subTest(path=relative):
                 self.assertTrue(os.path.exists(os.path.join(PLUGIN_ROOT, relative)))
+
+
+    def test_no_agent_can_start_another_or_report_at_length(self):
+        """An agent's report lands in the session that started it, so the tree stays one level deep and small."""
+        folder = os.path.join(PLUGIN_ROOT, "agents")
+        names = sorted(name for name in os.listdir(folder) if name.endswith(".md"))
+        self.assertIn("release-check.md", names)
+        for name in names:
+            with self.subTest(agent=name):
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    text = f.read()
+                tools = re.search(r"^tools:(.*)$", text, re.M)
+                self.assertIsNotNone(tools, "an agent without a tools line gets every tool, Agent included")
+                listed = {tool.strip() for tool in tools.group(1).split(",")}
+                self.assertFalse(listed & {"Agent", "Task", "*"})
+                self.assertFalse(listed & {"Edit", "Write", "NotebookEdit"})
+                cap = re.search(r"under (\d+) words", text)
+                self.assertIsNotNone(cap)
+                self.assertLessEqual(int(cap.group(1)), 500)
 
 
 if __name__ == "__main__":

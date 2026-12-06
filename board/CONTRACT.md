@@ -13,7 +13,7 @@ with a 4xx or 5xx status.
 | Request | Answers |
 |---|---|
 | `GET /?token=<token>` | `board/index.html`, with `window.FLOW_TOKEN` set |
-| `GET /api/meta` | `{ repo, branch, pluginVersion, tabs: [{ id, title, kind }] }`. `kind` is `builtin` or `repo`. Always `guide`, `features`, `todo`, `changes` and `not-started`, then the optional tabs `.claude/flow/board/board.json` turns on (`{ "tabs": ["tests", "usage"] }`), then one per repo tab |
+| `GET /api/meta` | `{ repo, branch, pluginVersion, tabs: [{ id, title, kind }] }`. `kind` is `builtin` or `repo`. Always `guide`, `features`, `todo`, `changes` and `not-started`, then the optional tabs `.claude/flow/board/board.json` turns on (`{ "tabs": ["tests"] }`), then one per repo tab |
 | `GET /api/guide` | `{ skills: [Part], agents: [Part], hooks: [{ event, command, does }], project: string or null }`. `Part` is `{ name, invoke, source, description, body }`: `invoke` is `/flow:feature` for a plugin skill, `/migrate` for a repo skill, `flow:code-scout` for a plugin agent; `source` is `plugin` or `repo`; `body` is the Markdown after the frontmatter. `project` is `.claude/flow/project.md` as Markdown |
 | `GET /api/features` | `[Feature]`, from `docs/features/*/`, by folder name. See below |
 | `GET /api/tests` | `[{ feature, plan }]`: each `manual-tests.json` as it is |
@@ -25,7 +25,7 @@ with a 4xx or 5xx status.
 | `GET /api/todo` | `{ sections: [{ title, items: [{ title, detail }] }] }`: `docs/todo.md`'s unticked items at the margin under each `## ` heading, in file order. `title` is the item's bold text, else all of it, without a trailing `.` or `:`; `detail` the rest. Both keep their inline Markdown. A heading with nothing open is left out. No file is `{ sections: [] }` |
 | `GET /api/changes` | `{ branch, base, uncommitted: [{ name, files: [{ path, change }] }], commits: [{ hash, date, message }] }`. `uncommitted` is `git status --porcelain --untracked-files=all` grouped by top folder (`Root` for files at the top), areas by name; `change` is `new`, `deleted` or `changed`, a rename showing its new path. `base` is the default branch's name without `origin/` (from `origin/HEAD`, else `origin/main`, `origin/master`, `main`, `master`); off it, `commits` are the branch's since it left `base`, up to 100. On it, or with no default branch, `base` is empty and `commits` the latest 12. git runs without the index lock and with a 10 second limit; outside a repo everything is empty |
 | `GET /api/backlog` | `{ epics: [{ number, title, why, body }] }`: the rows of `docs/backlog.md`'s `## Order` table whose epic has no feature yet, that is no feature folder or README title matching the epic's title, or the folder its link points into. `why` keeps its inline Markdown; `body` is the Markdown under the `## ` heading the row links to (or `## <number>. <title>`), empty when there is none. No file is `{ epics: [] }` |
-| `GET /api/usage` | `{ sessions, first, last, versions: [...], long: [...], longShare, files: [...], images: {...}, outsideRepo, unused: [...] }`, from the same functions as `summarise.py` |
+| `GET /api/stamp` | `{ stamp }`, a short hash of the modified times and sizes of every file the board reads (`docs/features/`, `docs/todo.md`, `docs/backlog.md`, `.claude/flow/`, the repo's and the plugin's skills and agents, the plugin's hooks and manifest) and of git's `HEAD`, branch and `status`. The page asks for it every 3 seconds while it is in view; when it changes, the page reads its tabs again and draws the open one again only if what it shows changed, holding back while the owner is typing or picking an answer or a button is running |
 | `GET /api/tab/<id>` | A repo tab: `{ id, title, format, content }`. `format` is `markdown` or `html`; for `html`, `content` is the URL `/repo-tab/<file>`, which the page shows in a frame with `?token=` added |
 | `GET /repo-tab/<file>?token=<token>` | The file from `.claude/flow/board/`, nothing outside it |
 | `GET /api/actions` | `{ actions: [{ id, label, tab, confirm, inputs, source }], server }`: `.claude/flow/board/actions.json`'s commands (`source: "command"`, `inputs: []`), never the command itself. It doesn't call the button server. `server` is null without one, else `{ start, hasStatus, error }`; `error` is the message when `server` in actions.json is invalid (not an object, or a URL off this machine), else null |
@@ -88,7 +88,7 @@ The page remembers each input's last value by its id, so a league picked once is
 
 Repo tabs: each `.md` or `.html` file in `.claude/flow/board/` is a tab, titled from its first `#` heading or
 `<title>`, ordered by file name. A leading number such as `10-deploy.md` orders them and is dropped from the id.
-An id a built-in tab or an earlier repo tab already has, or `review` (a built-in tab until 0.6.1), gets a suffix: `tests-2`, `review-2`.
+An id a built-in tab or an earlier repo tab already has, `review` (a built-in tab until 0.6.1) or `usage` (an optional tab until 0.9.0) gets a suffix: `tests-2`, `review-2`.
 
 JSON files are written back with two-space indent, their field order kept, non-ASCII as is, and the file's
 own line endings, so a diff shows only what changed.

@@ -8,6 +8,7 @@ so nothing else that can reach the port can read the repo's files or run its act
 """
 
 import argparse
+import hashlib
 import hmac
 import html
 import json
@@ -30,8 +31,6 @@ from feature_files import (ApiError, answer_question, answer_wording, backlog_ep
                            progress_field, read_json, readme_description, readme_title, todo_sections,
                            waiting_questions, wording_answer)
 from feature_status import open_counts
-from log_sessions import find_repo_root, finished_sessions, git, local_date, total_tokens, compactions_of
-from summarise import TOP_FILES, by_version, files_read, images_read, long_sessions, long_share, unused_rows
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD_FOLDER = os.path.join(PLUGIN_ROOT, "board")
@@ -44,7 +43,6 @@ BACKLOG_FILE = os.path.join("docs", "backlog.md")
 
 ACTION_TIMEOUT = 120
 OUTPUT_LINES = 200
-UNUSED_DAYS = 30
 MAX_BODY = 1_000_000
 GIT_TIMEOUT = 10
 # Long enough for a button server that is up to answer, short enough not to hold the page when it is down.
@@ -52,12 +50,13 @@ LATEST_COMMITS = 12
 BRANCH_COMMITS = 100
 
 BUILTIN_TABS = {"guide": "Guide", "features": "Features", "todo": "To do", "changes": "Changes", "not-started": "Not started"}
-OPTIONAL_TABS = {"tests": "Manual tests", "usage": "Usage"}
-# Ids no tab of a repo may take: `review` was a built-in tab until 0.6.1, and the page sends its links to Features.
-RETIRED_TAB_IDS = {"review"}
+OPTIONAL_TABS = {"tests": "Manual tests"}
+# Ids no tab of a repo may take: `review` was a built-in tab until 0.6.1, and the page sends its links to Features;
+# `usage` was an optional tab until 0.9.0.
+RETIRED_TAB_IDS = {"review", "usage"}
 HOOK_SCRIPTS = {
-    "session-status.sh": "Prints the branch's feature, its next step and what is open, then logs new sessions.",
-    "log_sessions.py": "Logs the session that ended.",
+    "session-status.sh": "Prints the branch's feature, its next step and what is open, then how big the last "
+                         "session got.",
 }
 STATIC_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -351,6 +350,17 @@ def backlog(root):
     return {"epics": backlog_epics(text, started_features(root))}
 
 
+def find_repo_root():
+    start = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    return os.path.normpath(git(start, "rev-parse", "--show-toplevel") or start)
+
+
+def git(root, *args):
+    """git's first line of output, or "" when git fails."""
+    lines = git_lines(root, *args)
+    return lines[0] if lines else ""
+
+
 def git_lines(root, *args):
     """git's output as lines, or none when git fails or takes too long. Never takes the index lock: the page is
     read while commits are being made."""
@@ -427,47 +437,6 @@ def changes(root):
     base, commits = branch_commits(root, branch)
     return {"branch": branch, "base": base, "uncommitted": changed_areas(status), "commits": commits}
 
-
-
-# --- Usage ------------------------------------------------------------------------------------------------
-
-def long_row(entry):
-    return {
-        "end": entry["end"],
-        "branch": entry.get("branch"),
-        "phase": entry.get("phase", ""),
-        "requests": entry["requests"],
-        "peakContext": entry.get("peakContext", 0),
-        "compactions": compactions_of(entry),
-        "tokens": total_tokens(entry),
-    }
-
-
-def file_row(path, read):
-    return {
-        "path": path,
-        "sessions": read["sessions"],
-        "reads": read["reads"],
-        "readAgain": read["reads"] - read["sessions"],
-        "chars": read["chars"],
-    }
-
-
-def usage(root):
-    sessions = finished_sessions(root)
-    claude_md = read_optional_text(os.path.join(root, "CLAUDE.md")) or ""
-    return {
-        "sessions": len(sessions),
-        "first": local_date(sessions[0]["end"]) if sessions else None,
-        "last": local_date(sessions[-1]["end"]) if sessions else None,
-        "versions": by_version(sessions),
-        "long": [long_row(entry) for entry in long_sessions(sessions)],
-        "longShare": long_share(sessions),
-        "files": [file_row(path, read) for path, read in files_read(sessions)[:TOP_FILES]],
-        "images": images_read(sessions),
-        "outsideRepo": sum(entry.get("readsOutsideRepo", 0) for entry in sessions),
-        "unused": unused_rows(sessions, claude_md, UNUSED_DAYS),
-    }
 
 
 # --- Repo tabs and actions --------------------------------------------------------------------------------
@@ -625,6 +594,42 @@ def run_action(root, action_id, body=None):
     return button_server.press(server, action_id, inputs)
 
 
+# --- Stamp ------------------------------------------------------------------------------------------------
+
+# What the board reads, under the repo and under the plugin. A change to any of them changes the stamp.
+STAMPED_REPO_PATHS = (FEATURES, TODO_FILE, BACKLOG_FILE, os.path.join(".claude", "flow"),
+                      os.path.join(".claude", "skills"), os.path.join(".claude", "agents"))
+STAMPED_PLUGIN_PATHS = ("skills", "agents", "hooks", ".claude-plugin")
+
+
+def file_marks(base, relative):
+    """`path mtime size` for the file, or for each file under the folder; nothing when it is missing."""
+    top = os.path.join(base, relative)
+    if os.path.isfile(top):
+        paths = [top]
+    else:
+        paths = [os.path.join(folder, name) for folder, _, names in os.walk(top) for name in names]
+    marks = []
+    for path in sorted(paths):
+        try:
+            info = os.stat(path)
+        except OSError:
+            continue
+        marks.append(f"{path} {info.st_mtime_ns} {info.st_size}")
+    return marks
+
+
+def stamp(root):
+    """`{ stamp }`, which changes whenever something the board shows may have: the page asks for it every few
+    seconds and reads the rest again only when it changes."""
+    marks = [mark for relative in STAMPED_REPO_PATHS for mark in file_marks(root, relative)]
+    marks += [mark for relative in STAMPED_PLUGIN_PATHS for mark in file_marks(PLUGIN_ROOT, relative)]
+    marks += git_lines(root, "rev-parse", "HEAD")
+    marks += git_lines(root, "branch", "--show-current")
+    marks += git_lines(root, "status", "--porcelain", "--untracked-files=all")
+    return {"stamp": hashlib.sha256("\n".join(marks).encode("utf-8", errors="replace")).hexdigest()[:16]}
+
+
 # --- The server -------------------------------------------------------------------------------------------
 
 GET_ROUTES = {
@@ -634,13 +639,13 @@ GET_ROUTES = {
     "/api/tests": tests_list,
     "/api/review": review_list,
     "/api/questions": questions_list,
-    "/api/usage": usage,
     "/api/actions": action_list,
     "/api/server-buttons": server_button_list,
     "/api/state": server_status,
     "/api/todo": todo,
     "/api/changes": changes,
     "/api/backlog": backlog,
+    "/api/stamp": stamp,
 }
 POST_ROUTES = {
     "/api/tests/complete": post_test_complete,

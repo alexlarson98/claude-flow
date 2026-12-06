@@ -1,6 +1,6 @@
 # Feature folder formats
 
-A project board can read these files, so their shape is a contract: add to them, never reshape them.
+The board reads these files, so change their shape only together with the board.
 
 ## The folder
 
@@ -8,15 +8,15 @@ A project board can read these files, so their shape is a contract: add to them,
 
 | File | Holds |
 |---|---|
-| `README.md` | The plan: goals, design, rules, phases as checkboxes |
-| `progress.md` | Current phase, the next step, and a dated log of the current phase. The entry point |
-| `history.md` | The log of finished phases. Rarely needed |
-| `reviews.md` | What `flow:phase-reviewer` found, as checkboxes |
+| `README.md` | The plan: goals, design, rules, references, phases as checkboxes |
+| `progress.md` | Current phase, the next step, and a dated log. The entry point |
+| `reviews.md` | What the review agents found, as checkboxes |
 | `decisions.md` | Dated decisions, newest first, each with its reason. Reversals are new entries |
-| `references/` | Outside facts the feature relies on, each with its source and whether it has been checked |
 | `manual-tests.json` | The manual tests |
-| `wording-review.json` | Wording waiting on the owner |
-| `questions.json` | Questions for the owner, with their answers |
+| `wording-review.json` | Only when the owner asked to see a screen's wording: that wording, waiting on them |
+| `questions.json` | Only for questions the owner will answer later on the board, with their answers |
+
+An older feature may also have `history.md` or `references/`. Leave them; new features don't get them.
 
 The repo's word list, `.claude/flow/words.md`, is shared by every feature: [writing.md](writing.md#the-word-list).
 Everything in these files that the owner reads is written in the owner's words.
@@ -46,11 +46,15 @@ Under `## Phases`, each phase with its five steps:
       - [x] Designed
       - [x] Built
       - [ ] Reviewed
-      - [ ] Tested by hand
       - [ ] Shipped
+      - [ ] Tested by hand
 ```
 
-A step that doesn't apply is ticked with the reason after it: `- [x] Tested by hand (dropped by the owner)`.
+A step that doesn't apply is ticked with the reason after it: `- [x] Tested by hand (nothing to test by hand)`.
+Older features list **Tested by hand** before **Shipped**; the order doesn't matter, only the names.
+
+Under `## References`, one row per outside fact the plan relies on: the fact, its source and date, and
+`[x]` with how it was checked, or `[ ]` when it comes from memory.
 
 ## progress.md
 
@@ -68,18 +72,17 @@ A step that doesn't apply is ticked with the reason after it: `- [x] Tested by h
 
 ## reviews.md
 
-A dated heading per review, then one checkbox per finding, ticked once fixed:
-`- [ ] **Breaking change.** …`, `- [ ] **Missing test.** …` or `- [ ] **Structure.** …`. Only
-`flow:phase-reviewer`'s findings go here. Each says what goes wrong for the owner and when, in their words,
-then where in the code.
+A dated heading per review, then one checkbox per finding, ticked once fixed, or once put off with the reason
+after it:
+`- [ ] **Breaking change.** …`, `- [ ] **Missing test.** …` or `- [ ] **Structure.** …`. The final review's
+findings go under a `## <date>: Final review` heading, with the agent's heading as their kind:
+`- [ ] **Deploy order.** …`, `- [ ] **Security.** …`. Only the review agents' findings go here. Each says what
+goes wrong for the owner and when, in their words, then where in the code.
 
-## decisions.md and references/
+## decisions.md
 
-`decisions.md`: `## <date>: <the decision> (<who settled it>)`, newest first, then one list item per point
-settled, each with its reason. A board shows the items under their heading.
-
-A file in `references/` names its source and date, then a table of facts with a `Checked` column: `[x]` with
-how it was checked, or `[ ]` when it comes from memory.
+`## <date>: <the decision> (<who settled it>)`, newest first, then one list item per point settled, each with
+its reason. A board shows the items under their heading.
 
 ## manual-tests.json
 
@@ -118,9 +121,10 @@ An input the button asks for (a league, a score, a time) is an input on the butt
 
 ## wording-review.json
 
-`{ "entries": [ … ] }`. Every piece of wording a phase adds or changes waits on the owner's answer.
+`{ "entries": [ … ] }`. Only for screens the owner has asked to see the wording of; other wording needs no entry.
+It is settled by the final review and never holds up a phase.
 
-1. Claude adds an entry per piece of wording: the screen, where on it, the text in the code now, and a
+1. Claude adds an entry per piece of wording on those screens: the screen, where on it, the text in the code now, and a
    suggestion or notes when it has them.
 2. The owner picks **Keep**, **Use suggestion**, **Use old wording** (when the entry replaced the owner's) or
    **Rewrite** with their own text, and can leave a note. A board saves the answer to the same file; with no
@@ -143,8 +147,8 @@ Dates are `YYYY-MM-DD`. A note with no choice still needs an answer. Wording ent
 
 ## questions.json
 
-`{ "questions": [ … ] }`. Everything Claude needs the owner to settle that wording doesn't cover: a design
-choice, a finding that changes the plan, anything outside the agreed plan.
+`{ "questions": [ … ] }`. Only for a question the owner will answer later, on the board. A question answered in
+chat goes straight into `decisions.md` and needs no entry here.
 
 1. Claude adds the question, with its options and a recommendation, and asks it in chat too.
 2. The owner picks an option or **Other** with their own answer, on a board or in chat, and can leave a note. A
@@ -166,9 +170,12 @@ choice, a finding that changes the plan, anything outside the agreed plan.
 
 ## Open items
 
-A feature's **Open** line lists, or says `nothing`:
+The status prints what is open, or `Open: nothing`. **Before a commit:**
 
 - unticked checkboxes in `reviews.md`
+
+**Before the final review**, never before the next phase:
+
 - tests in `manual-tests.json` with no `completedOn`
 - questions in `questions.json` with no `answer.choice` (waiting on the owner), or answered with no `recordedOn`
 - wording entries with no `answer.choice` (waiting on the owner), or answered with no `appliedOn`

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prints where the branch's feature stands, then logs sessions. Claude Code runs it when a session starts.
+# Prints where the branch's feature stands, then how big the last session got. Claude Code runs it when a
+# session starts.
 # A repo without docs/features gets no status.
 
 scripts=$(cd "$(dirname "$0")" && pwd)
@@ -41,7 +42,7 @@ if [ -n "$words" ]; then
     echo "$words"
 fi
 
-# Last, so a slow log never costs the status above. Reads the hook's input on stdin.
+# Last, so a slow read never costs the status above. Reads the hook's input on stdin.
 if [ -n "$python" ]; then
-    "$python" "$scripts/log_sessions.py" --hook start
+    "$python" "$scripts/last_session.py"
 fi

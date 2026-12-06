@@ -1,14 +1,13 @@
 # flow
 
-A Claude Code plugin for planning and building features across sessions, and for measuring what each
-session costs.
+A Claude Code plugin for planning and building features across sessions.
 
 ## What it is
 
 Each feature gets a folder of plain files under `docs/features/<name>/`, so work can stop in one session and
 pick up in the next without losing its place. Every phase goes through the same five steps, with an agent that
-scouts the code before the design and one that reviews it after the build. Each session is logged as counts,
-and `/flow:ai-tune` reads that log to propose cheaper ways of working.
+scouts the code before the design and one that reviews it before the commit. Checks happen at two gates only,
+before a commit and at the feature's final review, so nothing stops the work while a phase is being built.
 
 | Part | Does | Runs |
 |---|---|---|
@@ -16,14 +15,15 @@ and `/flow:ai-tune` reads that log to propose cheaper ways of working.
 | `/flow:feature` | Plans a feature with you, then builds it one phase per session | When you start or resume a feature |
 | `/flow:board` | Opens the project board in the browser: every skill, agent and hook, and where each feature stands | When you ask |
 | `/flow:suggest` | Notes a change you want in the plugin itself in `.claude/flow/suggestions.md`, and sends the notes to the plugin's repo as GitHub issues | When you ask, or when the session start says notes are waiting |
-| `/flow:ai-tune` | Reads the usage report and proposes changes to CLAUDE.md, skills, agents or hooks, each with its evidence | When you ask |
-| `flow:code-scout` | Finds the code a change should reuse and everything it could reach. Read-only | Before each phase is designed |
-| `flow:phase-reviewer` | Looks for breaking changes, missing tests and code in the wrong shape. Read-only | After each phase is built, and after a small change to a risk |
-| SessionStart hook | Prints the branch's feature, its next step and its **Open** line; logs new sessions; reports the last one's size; suggests `/flow:init` if the repo isn't set up | Every session start |
-| SessionEnd hook | Logs the session that ended | Every session end |
-| `scripts/summarise.py` | Turns the log into a short report | Run by `/flow:ai-tune` |
+| `flow:code-scout` | Finds the code a change should reuse and everything it could reach. Read-only | Before each phase that changes code is designed |
+| `flow:phase-reviewer` | Looks for breaking changes, missing tests and code in the wrong shape. Read-only | Before a phase that changed code that runs is committed, and after a small change to a risk |
+| `flow:release-check` | Looks at the whole branch for production: deploy order, stored data, settings, rolling back. Read-only | At a feature's final review, when the branch changes stored data, settings or parts deployed at different times |
 
-The hooks need `bash` and `python` (or `python3`) on the PATH. On Windows, `bash` is Git Bash.
+No agent can start another agent, and each reports in under 500 words, so what comes back into a session stays
+small however large the repo.
+| SessionStart hook | Prints the branch's feature, its next step and what is open; reports the last session's size; suggests `/flow:init` if the repo isn't set up | Every session start |
+
+The hook needs `bash` and `python` (or `python3`) on the PATH. On Windows, `bash` is Git Bash.
 
 ## Install
 
@@ -76,12 +76,12 @@ before writing it, and waits for your yes. It merges into files that exist and n
 | `docs/backlog.md`, `docs/todo.md` | Epics and their order; work put off until later |
 | `.claude/flow/words.md` | Your words for things in this repo, which Claude uses with you (below) |
 | `.claude/settings.json` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` at 250000, and empty commit and PR attribution |
-| `.gitignore`, `.gitattributes` | Ignored: `.claude/settings.local.json`, the usage log (`docs/ai-usage/`), the suggestions notepad and `framework-paths`. Shell scripts kept with LF endings |
+| `.gitignore`, `.gitattributes` | Ignored: `.claude/settings.local.json` and the suggestions notepad. Shell scripts kept with LF endings |
 | `.claude/flow/board/` | `board.json` with the Tests tab on, and `actions.json` for the test buttons |
 | `scripts/test`, `scripts/build` | Only if you want them: quiet scripts that print the failures, the totals and the log's path |
 
 CLAUDE.md's **Git** section sets the rules: a branch per feature, commits only on your yes, a pull request you
-merge, no credit to Claude, and nothing committed but what the project needs: no secrets, personal files or usage log.
+merge, no credit to Claude, and nothing committed but what the project needs: no secrets or personal files.
 
 Run it again at any time: it checks each piece, stops when everything is there, and otherwise offers only what
 is missing. Until `.claude/flow/project.md` exists, the start-of-session hook suggests `/flow:init`.
@@ -99,7 +99,7 @@ in `.claude/flow/words.md`:
 The session start prints it, and Claude uses your word and never one from **Not**. When Claude's word isn't
 yours, say so: it adds the row and uses yours from then on. It adds rows itself when you ask what one of its
 words means, or when you agree a name for a new part of a plan. The rules and examples are in
-`skills/feature/writing.md`, and the phase review checks what each phase wrote against them.
+`skills/feature/writing.md`, and the review before each commit checks what the phase wrote for you against them.
 
 ## Working with it
 
@@ -113,27 +113,38 @@ known limits. Then each phase, one per session, goes through five steps:
 | Step | What happens |
 |---|---|
 | Designed | `flow:code-scout` reports what to reuse and what is affected; the design is set out and waits for your yes |
-| Built | Code and tests on a `feat/<name>` branch. Wording goes to `wording-review.json`. Nothing is committed |
-| Reviewed | `flow:phase-reviewer` runs; its checked findings go to `reviews.md`, get fixed and ticked |
-| Tested by hand | Manual tests go to `manual-tests.json`, each saying exactly what to do and what to see |
-| Shipped | The **Open** line says nothing, the suites pass, logs move to `history.md`, you're offered a commit |
+| Built | Code, its tests and the manual tests, on a `feat/<name>` branch. Only the tests the change touches run. Nothing stops the work for checks, and nothing is committed |
+| Reviewed | Before the commit: the full suites pass and, if the phase changed code that runs, `flow:phase-reviewer` runs. Its checked findings go to `reviews.md`, get fixed or put off, and are ticked |
+| Shipped | Committed with your yes. The next phase can start |
+| Tested by hand | You run the manual tests and tick them, any time before the final review |
+
+The first push opens the pull request as a draft. Once every phase is shipped, the **final review** runs once
+and looks at the branch as a whole, for production. The agents it starts depend on what the branch touches:
+
+| The branch… | Final review runs |
+|---|---|
+| Touches nothing in project.md's **Risks** | No agent: each phase was already reviewed |
+| Changes stored data, settings or secrets a deploy needs, or parts deployed at different times | `flow:release-check` |
+| Touches sign-in, permissions, payments, secrets, or outside input at a public entry point | `/security-review` as well |
+
+Claude says which it will run and why, and you can add or drop one. Their findings go to `reviews.md` under
+**Final review**, and get fixed or put off with your yes. Once every manual test is complete, every question and
+piece of wording settled and the full suites pass, the pull request is marked ready for you to merge.
 
 Nothing is built, migrated or committed without your yes, and a yes to the plan isn't a yes to a phase.
 
 | File in `docs/features/<name>/` | Holds |
 |---|---|
-| `README.md` | The plan: goals, design, rules, phases as checkboxes |
+| `README.md` | The plan: goals, design, rules, references, phases as checkboxes |
 | `progress.md` | Current phase, the next step, and a dated log. The entry point |
-| `history.md` | The log of finished phases |
 | `reviews.md` | `flow:phase-reviewer`'s findings, as checkboxes |
 | `decisions.md` | Dated decisions, newest first, each with its reason |
-| `references/` | Outside facts the feature relies on, with source and whether checked |
 | `manual-tests.json` | The manual tests |
-| `wording-review.json` | Wording waiting on you |
-| `questions.json` | Questions waiting on you, and your answers |
+| `wording-review.json` | Only for screens you asked to see the wording of: that wording, waiting on you |
+| `questions.json` | Only for questions you'll answer later on the board, and your answers. A question answered in chat goes straight to `decisions.md` |
 
-The **Open** line lists unticked review findings, manual tests with no `completedOn`, questions unanswered or
-answered but not recorded in `decisions.md`, and wording unanswered or answered but not applied.
+The session start says what is open. Unticked review findings block a commit. Manual tests not complete, and
+questions and wording not settled, block only the final review.
 
 A bug fix or wording change needs no folder. If it touches a risk in project.md, `flow:phase-reviewer` runs
 on it too.
@@ -167,25 +178,11 @@ What only fits this repo. The skill and both agents read it.
 - **Migrations:** generate, check the order of the steps against existing data, then run `/migrate`.
 ```
 
-## Measuring and tuning
+## Session size
 
-| What | Where |
-|---|---|
-| The session log | `docs/ai-usage/sessions/`, one file per session: requests, tokens, peak context, compactions, files read, images. Counts and names only: never what was said, never a path outside the repo. Git-ignored: it stays on your machine |
-| The last session's size | Printed at each start, with a warning past 450 requests or any compaction: keep to one phase per session |
-| The report | `python scripts/summarise.py`, run by `/flow:ai-tune`, which never reads the raw log |
-| Tuning history | `docs/ai-usage/tuning.md`: each change made, its framework version, and later whether it helped |
-
-`/flow:ai-tune` proposes; you decide. Each proposal names the file, the evidence, the number it should move,
-and whether it belongs in the plugin or this repo. It judges changes per request and per phase, not per
-session.
-
-Each session logs a **framework version**: a short hash of the plugin's version and the repo's `CLAUDE.md`,
-`.claude/settings.json`, `.claude/skills`, `.claude/agents` and `.claude/flow`. Add other paths that shape a
-session, one per line, to `.claude/flow/framework-paths`.
-
-`python scripts/log_sessions.py --all` backfills sessions from other branches; `--all --refresh` logs every
-session again after a new field.
+Each session start prints the last session's size: its requests, peak context and compactions, read from
+Claude Code's own records of this folder's sessions. Past 450 requests or any compaction it warns: keep to one
+phase per session. Nothing is written.
 
 ## The board
 
@@ -200,13 +197,12 @@ the browser. It runs until the session ends.
 | Changes | The branch, its uncommitted files grouped by top folder, and its commits since it left the default branch | Always |
 | Not started | The epics in `docs/backlog.md`'s **Order** table that have no feature folder yet | Always |
 | Tests | The manual tests, each with its buttons and a Complete toggle that sets `completedOn` | `board.json` |
-| Usage | The usage report from the session log | `board.json` |
 
 A repo builds on it in `.claude/flow/board/`, never by changing the plugin:
 
 | File | Does |
 |---|---|
-| `board.json` | `{ "tabs": ["tests", "usage"] }`, either or both |
+| `board.json` | `{ "tabs": ["tests"] }` |
 | `*.md`, `*.html` | A tab of the repo's own, titled from its first heading. `10-deploy.md` sorts before `20-data.md`. An HTML tab is one self-contained file: the board serves it nothing else from the folder |
 | `actions.json` | Buttons: `{ "actions": [{ "id": "seed", "label": "Seed LocalDB", "command": "bash scripts/seed", "tab": "guide", "confirm": "Wipe and reseed?" }] }`. A command runs from the repo root for up to two minutes, and its output shows under the button. Add `"server": { "url", "status", "start" }` for a button server |
 
@@ -240,15 +236,9 @@ buttons. The API is in [board/CONTRACT.md](board/CONTRACT.md); the file formats 
 
 ## Known limits
 
-- Claude Code's records are local to the machine. Sessions on another machine or in the cloud aren't logged
-  unless the hook runs there.
-- SessionEnd hooks have a short time budget. A session not logged at its end is logged at the next start.
-- Token counts are a cost signal, not a bill: they don't price each kind of token.
-- `filesRead` counts the Read tool and simple shell reads. A glob, a path in a variable or a read inside a
-  script isn't counted.
-- Only the functions under "Claude Code's records" in `log_sessions.py` know the record format. If Claude Code
-  changes it, fix them and rerun with `--all --refresh`.
-- Few sessions make a small sample: early findings are hints.
+- The session size comes from Claude Code's records on this machine, in the folder the session runs in. A
+  session in another worktree, on another machine or in the cloud isn't seen.
+- Only `scripts/last_session.py` knows the record format. If Claude Code changes it, fix it there.
 
 ## Developing the kit
 
@@ -261,4 +251,4 @@ From the repo root:
 | Try it in another repo without installing | `claude --plugin-dir <path to this repo>` |
 
 Bump `version` in `.claude-plugin/plugin.json` with every change, however small: installs only update on a
-new version, and the framework version only changes with it.
+new version.

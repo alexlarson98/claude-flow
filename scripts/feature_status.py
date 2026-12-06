@@ -1,5 +1,5 @@
-"""What a feature still has open: unticked review findings, manual tests not complete, questions and wording not
-settled.
+"""What a feature still has open: unticked review findings, which block a commit, and manual tests not complete
+and questions and wording not settled, which block only the final review.
 The session-start status and the board both read it from here, so the rule has one home.
 
     python feature_status.py docs/features/<name>   print the feature's Open line
@@ -91,10 +91,13 @@ def open_counts(folder):
 
 
 def open_line(folder):
+    """What blocks a commit, then what blocks only the final review. Nothing here blocks building."""
     work = open_work(folder)
-    items = []
+    before_commit = []
     if work["reviews"]:
-        items.append(f"{work['reviews']} review findings unticked")
+        before_commit.append(f"{work['reviews']} review findings unticked")
+
+    items = []
     if "manual-tests.json" in work["invalid"]:
         items.append("manual-tests.json is not valid JSON")
     if work["tests"]:
@@ -111,7 +114,15 @@ def open_line(folder):
         items.append(f"wording waiting on the owner: {', '.join(work['unanswered'])}")
     if work["unapplied"]:
         items.append(f"wording answered, not applied yet: {', '.join(work['unapplied'])}")
-    return "Open: " + ("; ".join(items) if items else "nothing (reviews, manual tests, questions, wording).")
+
+    if not before_commit and not items:
+        return "Open: nothing (reviews, manual tests, questions, wording)."
+    lines = []
+    if before_commit:
+        lines.append("Open before a commit: " + "; ".join(before_commit))
+    if items:
+        lines.append("Open before the final review: " + "; ".join(items))
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

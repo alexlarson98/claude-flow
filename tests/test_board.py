@@ -208,11 +208,11 @@ class BoardTests(unittest.TestCase):
         self.assertRegex(meta["pluginVersion"], r"^\d+\.\d+\.\d+$")
         self.assertEqual([(tab["id"], tab["kind"]) for tab in meta["tabs"]], [
             ("guide", "builtin"), ("features", "builtin"), ("todo", "builtin"),
-            ("changes", "builtin"), ("not-started", "builtin"), ("usage", "builtin"), ("tests", "builtin"),
+            ("changes", "builtin"), ("not-started", "builtin"), ("tests", "builtin"),
             ("deploy", "repo"), ("notes", "repo")])
         self.assertEqual([tab["title"] for tab in meta["tabs"][2:5]], ["To do", "Changes", "Not started"])
-        self.assertEqual(meta["tabs"][7]["title"], "Deploy & run")
-        self.assertEqual(meta["tabs"][8]["title"], "Release notes")
+        self.assertEqual(meta["tabs"][6]["title"], "Deploy & run")
+        self.assertEqual(meta["tabs"][7]["title"], "Release notes")
 
     def test_todo_changes_and_backlog_answer_with_the_token_only(self):
         for path in ("/api/todo", "/api/changes", "/api/backlog"):
@@ -229,6 +229,25 @@ class BoardTests(unittest.TestCase):
         self.assertEqual([epic["title"] for epic in backlog["epics"]],
                          ["Odds pipeline", "Data collection", "Training bettor (paid)", "Dark mode"])
 
+    def test_the_stamp_changes_when_a_file_the_board_reads_changes(self):
+        status, error = self.request("GET", "/api/stamp", token=False)
+        self.assertEqual((status, error["error"]), (403, "bad-token"))
+        _, first = self.request("GET", "/api/stamp")
+        _, again = self.request("GET", "/api/stamp")
+        self.assertEqual(first, again)
+
+        path = self.feature_file("progress.md")
+        with open(path, encoding="utf-8") as f:
+            original = f.read()
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("\nOne more line.\n")
+            _, changed = self.request("GET", "/api/stamp")
+        finally:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(original)
+        self.assertNotEqual(first["stamp"], changed["stamp"])
+
     def test_guide_lists_plugin_and_repo_parts_with_how_to_invoke_them(self):
         _, guide = self.request("GET", "/api/guide")
 
@@ -244,7 +263,7 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(agents["code-scout"]["invoke"], "flow:code-scout")
         self.assertEqual(agents["helper"]["invoke"], "helper")
 
-        self.assertEqual({hook["event"] for hook in guide["hooks"]}, {"SessionStart", "SessionEnd"})
+        self.assertEqual({hook["event"] for hook in guide["hooks"]}, {"SessionStart"})
         self.assertTrue(all(hook["does"] != hook["command"] for hook in guide["hooks"]))
         self.assertIn("Commands here.", guide["project"])
 
@@ -521,16 +540,15 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(error["error"], "unknown-action")
         self.assertTrue(error["message"])
 
-    def test_tests_review_and_usage_answer(self):
+    def test_tests_and_review_answer_and_usage_is_gone(self):
         _, tests = self.request("GET", "/api/tests")
         _, review = self.request("GET", "/api/review")
-        _, usage = self.request("GET", "/api/usage")
+        status, _ = self.request("GET", "/api/usage")
 
         self.assertEqual([item["feature"] for item in tests], ["leagues"])
         self.assertEqual(tests[0]["plan"]["setup"], ["Start the app"])
         self.assertEqual(review[0]["entries"][1]["id"], "w2")
-        self.assertEqual(usage["sessions"], 0)
-        self.assertIsNone(usage["first"])
+        self.assertEqual(status, 404)
 
 
 class FakeButtonServer(BaseHTTPRequestHandler):
@@ -910,10 +928,11 @@ class SessionStatusTests(unittest.TestCase):
 
         self.assertIn("Branch: feat/leagues\nFeature status, from docs/features/leagues/progress.md:\n"
                       "**Current phase:** 2, the week runs itself.\n\n", leagues)
-        self.assertIn("\nOpen: 1 review findings unticked; manual tests not complete: t1; "
+        self.assertIn("\nOpen before a commit: 1 review findings unticked\n"
+                      "Open before the final review: manual tests not complete: t1; "
                       "questions waiting on the owner: Q2, Q1; questions answered, not recorded: Q3; "
                       "wording waiting on the owner: w1; wording answered, not applied yet: w2\n", leagues)
-        self.assertIn("\nOpen: manual-tests.json is not valid JSON; questions.json is not valid JSON; "
+        self.assertIn("\nOpen before the final review: manual-tests.json is not valid JSON; questions.json is not valid JSON; "
                       "wording-review.json is not valid JSON\n", broken)
 
     def test_nothing_open_says_so(self):

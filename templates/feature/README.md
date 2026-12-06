@@ -26,6 +26,12 @@ Known limits:
 
 - <A limit written down rather than built for.>
 
+## References
+
+| Fact | Source | Checked |
+|---|---|---|
+| <An outside fact the plan relies on> | <Where it comes from, and the date> | [x] <how> or [ ] from memory |
+
 ## Phases
 
 Each phase leaves the app working. Every phase gets its own design and yes before building.
@@ -34,5 +40,5 @@ Each phase leaves the app working. Every phase gets its own design and yes befor
       - [ ] Designed
       - [ ] Built
       - [ ] Reviewed
-      - [ ] Tested by hand
       - [ ] Shipped
+      - [ ] Tested by hand

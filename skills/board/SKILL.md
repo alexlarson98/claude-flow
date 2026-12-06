@@ -19,7 +19,7 @@ commits) and **Not started** (`docs/backlog.md`'s epics with no feature yet). A 
 
 | File | Does |
 |---|---|
-| `board.json` | `{ "tabs": ["tests", "usage"] }`, either or both: the features' manual tests and the usage report |
+| `board.json` | `{ "tabs": ["tests"] }`: a tab with every feature's manual tests |
 | `*.md` or `*.html` | A tab of the repo's own, titled from its first heading. A leading number orders them: `10-deploy.md` |
 | `actions.json` | Buttons: `{ "actions": [{ "id", "label", "command", "tab", "confirm" }], "server": { "url", "status", "start" } }`. `command` runs from the repo root, up to two minutes; `tab` is where the button shows (default `guide`); `confirm` is a question asked first. `server` is the repo's button server, for test buttons with inputs (`board/CONTRACT.md`, **Button server**) |
 
