@@ -48,3 +48,5 @@ Change one here or on the board's Settings tab. A setting left out has its defau
 | Questions on the board | all |
 | Wording review | on |
 | Low token mode | off |
+| Step away reach | every phase left |
+| Step away commits | commit |

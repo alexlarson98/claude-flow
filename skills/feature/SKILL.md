@@ -22,6 +22,7 @@ and suggest `/flow:init`.
 | `Questions on the board` | `all` | Which questions go in `questions.json` (Rules) |
 | `Wording review` | `on` | `off`: no `wording-review.json` entries, and no wording asked about or checked |
 | `Low token mode` | `off` | `on`: every agent runs on Sonnet, and suggest `/model sonnet` if the session runs on another model |
+| `Step away reach`, `Step away commits` | `every phase left`, `commit` | Used by `/flow:step-away` only |
 
 When the owner wants one changed, change its row in project.md's `## Settings` table (add the section, or the
 row, if it is missing), or point them to the board's Settings tab.
@@ -45,7 +46,7 @@ row, if it is missing), or point them to the board's Settings tab.
 - **Tick a step the moment it is done**, and keep **Next step** current, in the formats in
   [formats.md](formats.md). The board reads them, so keep their shape.
 - **One phase per session.** When a phase is shipped, bring the files up to date and tell the owner to start
-  a new session for the next one.
+  a new session for the next one. The exception is `/flow:step-away`, which runs each step as a fresh agent.
 
 ## Resuming
 
