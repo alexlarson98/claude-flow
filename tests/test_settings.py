@@ -89,6 +89,15 @@ class SettingsTests(unittest.TestCase):
                                                   "- Keep this.\n")
         self.assertEqual(settings.values(self.root)["questions"], "later only")
 
+    def test_manual_tests_and_commit_phases_read_from_the_table(self):
+        self.assertTrue(settings.manual_tests_on(self.root))
+        write_project(self.root, "## Settings\n\n| Setting | Value |\n|---|---|\n| Manual tests | off |\n"
+                                 "| Commit phases | auto |\n")
+
+        self.assertFalse(settings.manual_tests_on(self.root))
+        self.assertEqual(settings.values(self.root)["commit-phases"], "auto")
+        self.assertIn("Manual tests: off; Commit phases: auto.", settings.summary_line(self.root))
+
     def test_a_change_without_project_md_is_refused(self):
         with self.assertRaises(ApiError) as caught:
             settings.change_setting(self.root, "wording", "off")

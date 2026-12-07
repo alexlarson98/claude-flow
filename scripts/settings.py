@@ -30,6 +30,11 @@ SETTINGS = {
                   "Every question Claude asks goes on the board, or only those you'll answer later."),
     "wording": ("Wording review", ("on", "off"), "on",
                 "Whether Claude puts a screen's wording up for you to review."),
+    "manual-tests": ("Manual tests", ("on", "off"), "on",
+                     "Whether Claude writes manual tests for you to run by hand before the final review."),
+    "commit-phases": ("Commit phases", ("ask", "auto"), "ask",
+                      "Whether a phase that passes its review waits for your yes to commit, or is committed and "
+                      "pushed at once."),
     "low-token": ("Low token mode", ("off", "on"), "off",
                   "When on, every agent runs on Sonnet and Claude suggests `/model sonnet` for the session."),
     "away-reach": ("Step away reach", ("every phase left", "this phase"), "every phase left",
@@ -103,6 +108,10 @@ def values(root):
 
 def wording_on(root):
     return values(root)["wording"] == "on"
+
+
+def manual_tests_on(root):
+    return values(root)["manual-tests"] == "on"
 
 
 def summary_line(root):

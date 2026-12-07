@@ -196,6 +196,8 @@ setting left out has its default. The session start prints those changed from th
 | code-scout on small phases | `skip` | `skip`: a small phase that touches no risk gets no scout run, and Claude searches the code itself. `run`: every phase that changes code gets one |
 | Questions on the board | `all` | `all`: every question Claude asks goes in `questions.json`, so it shows on the board. `later only`: only those you'll answer there |
 | Wording review | `on` | `off`: Claude puts no wording up for review, and nothing about wording is listed as open |
+| Manual tests | `on` | `off`: Claude writes no manual tests, ticks each phase's **Tested by hand** as off, and none are listed as open |
+| Commit phases | `ask` | `auto`: a phase that passes its review is committed and pushed without asking. Designs and database changes still wait for your yes |
 | Low token mode | `off` | `on`: every agent runs on Sonnet, and Claude suggests `/model sonnet` for the session |
 | Step away reach | `every phase left` | How far `/flow:step-away` goes: `every phase left`, or `this phase` for an hour away. You can still name another before you leave |
 | Step away commits | `commit` | What `/flow:step-away` does with a phase that passes its review: `commit` (never pushed), `uncommitted`, or `commit and push` |

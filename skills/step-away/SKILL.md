@@ -73,8 +73,8 @@ chain of Agent calls from this session does the same job.
   step 7. Each step is a fresh agent that reads `progress.md` and only the README section it needs. Give each
   build step the scout's notes. Start `flow:phase-reviewer` with the model its setting gives it.
 - **Tick steps as `/flow:feature` does**: Built, then Reviewed, each the moment it is done. **Shipped** means
-  committed, so tick it only when the phase was committed. Manual tests are written as usual and wait for the
-  owner.
+  committed, so tick it only when the phase was committed. Manual tests are written as usual (unless **Manual
+  tests** is off) and wait for the owner.
 - **Stop at the first phase that can't pass.** If a phase can't get its full suites passing, it isn't
   committed, and nothing more is built on top of it. Write where it stands to `progress.md`.
 - **Never change an agreed design.** A review finding that would change it is put off with the reason, added

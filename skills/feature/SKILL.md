@@ -21,6 +21,8 @@ and suggest `/flow:init`.
 | `code-scout on small phases` | `skip` | Whether a small phase gets its own scout run (step 4) |
 | `Questions on the board` | `all` | Which questions go in `questions.json` (Rules) |
 | `Wording review` | `on` | `off`: no `wording-review.json` entries, and no wording asked about or checked |
+| `Manual tests` | `on` | `off`: no manual tests are written, **Tested by hand** is ticked with "manual tests off", and none are listed as open |
+| `Commit phases` | `ask` | `auto`: a phase is committed and pushed as soon as it is **Reviewed**, without asking (step 7) |
 | `Low token mode` | `off` | `on`: every agent runs on Sonnet, and suggest `/model sonnet` if the session runs on another model |
 | `Step away reach`, `Step away commits` | `every phase left`, `commit` | Used by `/flow:step-away` only |
 
@@ -30,7 +32,8 @@ row, if it is missing), or point them to the board's Settings tab.
 ## Rules
 
 - **Nothing is built, migrated or committed without the owner's yes.** A yes to the plan is not a yes to
-  a phase; each phase's design gets its own.
+  a phase; each phase's design gets its own. With **Commit phases** set to `auto`, the owner has said yes to
+  committing every phase that passes its review; a design and a migration still need their own yes.
 - **Check at the gates, not along the way.** While a phase is being built, run only the tests the change
   touches. The full suites and the code review come once, before the commit (step 6). Manual tests, questions
   and wording are settled by the final review (step 8). None of them stops the next phase.
@@ -135,7 +138,7 @@ Build without stopping for checks:
 - Follow CLAUDE.md's code style. Tests for every behaviour the phase adds.
 - Run only the tests the change touches, with the quiet commands in project.md's **Commands**.
 - Follow project.md's **Extra steps** for anything they cover, such as changes to a database.
-- Write the phase's manual tests as you go (below).
+- Write the phase's manual tests as you go (below), unless **Manual tests** is `off`.
 - When the phase changes wording on a screen the owner has asked to see, add it to `wording-review.json`
   ([formats.md](formats.md#wording-reviewjson)). Other wording needs no entry, and with **Wording review** off,
   none does.
@@ -153,7 +156,8 @@ for the owner to run any time before the final review. Assume nothing:
 - Put free tests first. A test that costs money says so.
 - `notes` says what the tests can't cover and what a problem usually means.
 
-A phase with nothing to test by hand ticks **Tested by hand** with the reason after it.
+A phase with nothing to test by hand ticks **Tested by hand** with the reason after it. With **Manual tests**
+`off`, write none, and tick **Tested by hand** as `(manual tests off)` when the phase is shipped.
 
 ## 6. Review before the commit
 
@@ -173,7 +177,9 @@ the test results, what the review found, and anything not verified.
 
 ## 7. Ship the phase
 
-- Ask to commit. Say what the deploy order is if the phase changes stored data.
+- Ask to commit. Say what the deploy order is if the phase changes stored data. With **Commit phases** at
+  `auto`, don't ask: commit once **Reviewed** is ticked, and say in the report that it was committed and the
+  deploy order.
 - Once committed, push. The first push opens the feature's pull request as a draft; it stays a draft until the
   final review passes. If `gh` isn't on the PATH, find it with
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-gh.sh"` before saying it is missing.
@@ -202,8 +208,8 @@ reviewed before its commit; this looks at the branch as a whole, for production.
    Commit the fixes with the owner's yes.
 3. Check that:
    - `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-status.sh" < /dev/null` says **Open: nothing**: no review
-     finding unticked, every manual test complete, every question answered and recorded, and, with **Wording
-     review** on, every piece of wording answered and applied.
+     finding unticked, every manual test complete (unless **Manual tests** is off), every question answered and
+     recorded, and, with **Wording review** on, every piece of wording answered and applied.
    - **Tested by hand** is ticked on every phase, and so is every phase.
    - The full suites pass on the branch as it will merge.
 

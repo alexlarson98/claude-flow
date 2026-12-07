@@ -4,7 +4,7 @@ The session-start status and the board both read it from here, so the rule has o
 
     python feature_status.py docs/features/<name>   print the feature's Open line, run from the repo root
 
-With wording review off in the project's settings, wording is never open.
+With wording review or manual tests off in the project's settings, they are never open.
 """
 
 import os
@@ -12,7 +12,7 @@ import re
 import sys
 
 from feature_files import read_json
-from settings import wording_on
+from settings import manual_tests_on, wording_on
 
 
 def unticked_reviews(folder):
@@ -48,15 +48,15 @@ def unrecorded_questions(questions):
     return [question["id"] for question in questions if choice_of(question) and not question.get("recordedOn")]
 
 
-def open_work(folder, wording=True):
-    """Each kind of open item by id, and the JSON files that could not be read. `wording` False leaves wording
-    out, as when the project turns wording review off."""
+def open_work(folder, wording=True, tests=True):
+    """Each kind of open item by id, and the JSON files that could not be read. `wording` or `tests` False leaves
+    wording or manual tests out, as when the project turns them off."""
     work = {"reviews": unticked_reviews(folder), "tests": [], "questions": [], "unrecorded": [], "unanswered": [],
             "unapplied": [], "invalid": []}
 
-    tests = os.path.join(folder, "manual-tests.json")
-    if os.path.exists(tests):
-        plan = read_json(tests)
+    tests_file = os.path.join(folder, "manual-tests.json")
+    if tests and os.path.exists(tests_file):
+        plan = read_json(tests_file)
         if plan is None:
             work["invalid"].append("manual-tests.json")
         else:
@@ -83,8 +83,8 @@ def open_work(folder, wording=True):
     return work
 
 
-def open_counts(folder, wording=True):
-    work = open_work(folder, wording)
+def open_counts(folder, wording=True, tests=True):
+    work = open_work(folder, wording, tests)
     return {
         "reviews": work["reviews"],
         "tests": len(work["tests"]),
@@ -94,9 +94,9 @@ def open_counts(folder, wording=True):
     }
 
 
-def open_line(folder, wording=True):
+def open_line(folder, wording=True, tests=True):
     """What blocks a commit, then what blocks only the final review. Nothing here blocks building."""
-    work = open_work(folder, wording)
+    work = open_work(folder, wording, tests)
     before_commit = []
     if work["reviews"]:
         before_commit.append(f"{work['reviews']} review findings unticked")
@@ -120,7 +120,8 @@ def open_line(folder, wording=True):
         items.append(f"wording answered, not applied yet: {', '.join(work['unapplied'])}")
 
     if not before_commit and not items:
-        return "Open: nothing (reviews, manual tests, questions" + (", wording)." if wording else ").")
+        kinds = ["reviews"] + (["manual tests"] if tests else []) + ["questions"] + (["wording"] if wording else [])
+        return "Open: nothing (" + ", ".join(kinds) + ")."
     lines = []
     if before_commit:
         lines.append("Open before a commit: " + "; ".join(before_commit))
@@ -130,4 +131,4 @@ def open_line(folder, wording=True):
 
 
 if __name__ == "__main__":
-    print(open_line(sys.argv[1], wording_on(".")))
+    print(open_line(sys.argv[1], wording_on("."), manual_tests_on(".")))
