@@ -13,6 +13,7 @@ before a commit and at the feature's final review, so nothing stops the work whi
 |---|---|---|
 | `/flow:init` | Sets a repo up: CLAUDE.md, `.claude/flow/project.md`, `docs/system.md`, backlog, todo, settings, quiet test scripts | Once per repo, when you ask |
 | `/flow:feature` | Plans a feature with you, then builds it one phase per session | When you start or resume a feature |
+| `/flow:step-away` | Before you go to bed or step out, asks everything the rest of a feature will need, then builds its phases one after another while you're away, and reports how long it ran and where things stand | When you're leaving and want a feature carried on |
 | `/flow:board` | Opens the project board in the browser: every skill, agent and hook, and where each feature stands | When you ask |
 | `/flow:suggest` | Notes a change you want in the plugin itself in `.claude/flow/suggestions.md`, and sends the notes to the plugin's repo as GitHub issues | When you ask, or when the session start says notes are waiting |
 | `/flow:update` | Updates the plugin to its newest version and says what changed | When you ask |
@@ -196,6 +197,8 @@ setting left out has its default. The session start prints those changed from th
 | Questions on the board | `all` | `all`: every question Claude asks goes in `questions.json`, so it shows on the board. `later only`: only those you'll answer there |
 | Wording review | `on` | `off`: Claude puts no wording up for review, and nothing about wording is listed as open |
 | Low token mode | `off` | `on`: every agent runs on Sonnet, and Claude suggests `/model sonnet` for the session |
+| Step away reach | `every phase left` | How far `/flow:step-away` goes: `every phase left`, or `this phase` for an hour away. You can still name another before you leave |
+| Step away commits | `commit` | What `/flow:step-away` does with a phase that passes its review: `commit` (never pushed), `uncommitted`, or `commit and push` |
 
 Low token mode is switched by hand. A plugin can't see how much of the usage limit is used (only the status line
 is told), and can't change the session's model, so it can't switch at a mark such as 50% on its own.

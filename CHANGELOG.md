@@ -2,6 +2,17 @@
 
 What each version changed, newest first. `/flow:update` reads this to say what a new version brings.
 
+## 0.11.0
+
+- **`/flow:step-away`.** For when you go to bed or step out and want a feature carried on. Before you leave it
+  settles everything the run will need: one scout run for every phase left, every design and question at once, a
+  follow-up round for what your answers raise, how far to go, whether to commit, and that nothing will stall on a
+  permission prompt. Only then does it say you can go. It builds and reviews the phases one at a time, each step a
+  fresh agent, stops at the first phase that can't pass, and never pushes unless you said so. When you're back it
+  says how long it ran, what each phase got, and what waits on you.
+- **Two settings for it:** Step away reach (`every phase left` or `this phase`) and Step away commits (`commit`,
+  `uncommitted` or `commit and push`).
+
 ## 0.10.0
 
 - **Settings.** `.claude/flow/project.md` gets a `## Settings` table, and the board a Settings tab that changes

@@ -32,6 +32,10 @@ SETTINGS = {
                 "Whether Claude puts a screen's wording up for you to review."),
     "low-token": ("Low token mode", ("off", "on"), "off",
                   "When on, every agent runs on Sonnet and Claude suggests `/model sonnet` for the session."),
+    "away-reach": ("Step away reach", ("every phase left", "this phase"), "every phase left",
+                   "How far /flow:step-away goes while you're away, unless you say otherwise before you leave."),
+    "away-commits": ("Step away commits", ("commit", "uncommitted", "commit and push"), "commit",
+                     "What /flow:step-away does with a phase that passes its review. `commit` never pushes."),
 }
 
 SECTION = re.compile(r"^## Settings[ \t]*$", re.M)
