@@ -2,6 +2,14 @@
 
 What each version changed, newest first. `/flow:update` reads this to say what a new version brings.
 
+## 0.12.0
+
+- **Manual tests off.** A new setting, `Manual tests: off`, for repos that don't test by hand: Claude writes no
+  manual tests, ticks each phase's **Tested by hand** as off, and the session start and the board list none as
+  open.
+- **Commit phases: auto.** A phase that passes its review is committed and pushed without asking. A design and a
+  database change still wait for your yes. `ask`, the default, keeps the old way.
+
 ## 0.11.0
 
 - **`/flow:step-away`.** For when you go to bed or step out and want a feature carried on. Before you leave it

@@ -47,6 +47,8 @@ Change one here or on the board's Settings tab. A setting left out has its defau
 | code-scout on small phases | skip |
 | Questions on the board | all |
 | Wording review | on |
+| Manual tests | on |
+| Commit phases | ask |
 | Low token mode | off |
 | Step away reach | every phase left |
 | Step away commits | commit |

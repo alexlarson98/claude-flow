@@ -39,8 +39,9 @@ yes or no, done or not, and what you didn't check. Examples are in the flow plug
 ## Git
 
 - Work on a branch, `feat/<short-name>`, from the default branch. Never commit to it directly.
-- Commit only when the owner says yes. Then push, and open the pull request as a draft; it is marked ready once
-  the feature's final review passes, and the owner merges. Never force-push.
+- Commit only when the owner says yes, or, with **Commit phases** at `auto` in `.claude/flow/project.md`, once a
+  phase passes its review. Then push, and open the pull request as a draft; it is marked ready once the
+  feature's final review passes, and the owner merges. Never force-push.
 - No commit or pull request credits Claude: no `Co-Authored-By` trailer, no "Generated with" line.
 - Look at `git status` before committing, and stage files by name. Leave out changes the work didn't make.
 - Never commit secrets or personal files: `.env*`, keys, `.claude/settings.local.json`,

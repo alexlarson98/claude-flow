@@ -31,7 +31,7 @@ from feature_files import (ApiError, answer_question, answer_wording, backlog_ep
                            progress_field, read_json, readme_description, readme_title, todo_sections,
                            waiting_questions, wording_answer)
 from feature_status import open_counts
-from settings import change_setting, settings_list, wording_on
+from settings import change_setting, manual_tests_on, settings_list, wording_on
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD_FOLDER = os.path.join(PLUGIN_ROOT, "board")
@@ -271,9 +271,9 @@ def feature_summary(root, name, branch=None):
         "currentPhase": progress_field(progress, "Current phase"),
         "nextStep": progress_field(progress, "Next step"),
         "phases": phases,
-        "open": open_counts(folder, wording_on(root)),
+        "open": open_counts(folder, wording_on(root), manual_tests_on(root)),
         "reviews": open_findings(read_optional_text(os.path.join(folder, "reviews.md")) or ""),
-        "tests": feature_tests(folder),
+        "tests": feature_tests(folder) if manual_tests_on(root) else [],
         "questions": feature_questions(folder),
         "decisions": parse_decisions(read_optional_text(os.path.join(folder, "decisions.md")) or ""),
     }
@@ -327,6 +327,8 @@ def post_setting(root, body):
 
 
 def tests_list(root):
+    if not manual_tests_on(root):
+        return []
     return [{"feature": name, "plan": plan} for name, plan in feature_files(root, "manual-tests.json")]
 
 

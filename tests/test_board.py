@@ -620,6 +620,18 @@ class BoardSettingsTests(unittest.TestCase):
         self.assertEqual(leagues["open"]["waiting"], leagues["open"]["questions"])
         self.assertEqual(self.request("GET", "/api/review")[1], [])
 
+    def test_manual_tests_off_leaves_the_tests_out(self):
+        features = self.request("GET", "/api/features")[1]
+        leagues = [feature for feature in features if feature["name"] == "leagues"][0]
+        self.assertGreater(leagues["open"]["tests"], 0)
+
+        self.request("POST", "/api/settings", {"id": "manual-tests", "value": "off"})
+
+        features = self.request("GET", "/api/features")[1]
+        leagues = [feature for feature in features if feature["name"] == "leagues"][0]
+        self.assertEqual((leagues["open"]["tests"], leagues["tests"]), (0, []))
+        self.assertEqual(self.request("GET", "/api/tests")[1], [])
+
 
 class FakeButtonServer(BaseHTTPRequestHandler):
     """A repo's button server: lists two buttons, reports the app's state, runs one and refuses the other."""
@@ -1013,6 +1025,17 @@ class SessionStatusTests(unittest.TestCase):
             self.assertEqual(feature_status.open_line(folder, wording=False),
                              "Open: nothing (reviews, manual tests, questions).")
             self.assertIn("wording waiting on the owner", feature_status.open_line(folder))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_manual_tests_left_out_are_not_open(self):
+        folder = tempfile.mkdtemp()
+        try:
+            write(folder, "manual-tests.json", "{bad")
+            self.assertEqual(feature_status.open_counts(folder, tests=False)["tests"], 0)
+            self.assertEqual(feature_status.open_line(folder, tests=False),
+                             "Open: nothing (reviews, questions, wording).")
+            self.assertIn("manual-tests.json is not valid JSON", feature_status.open_line(folder))
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
